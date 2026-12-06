@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-06T08:55:50+00:00",
+  "generated_at": "2026-12-06T09:08:30+00:00",
   "rules": "Use only numbers in this file. STALE/FAILED/UNVERIFIED fields must not drive decisions.",
   "stocks": [
     {
@@ -15,14 +15,14 @@
       "mfi14": 52.1,
       "atr14": 226.0,
       "avg_traded_value_20d_cr": 356.89,
-      "high_52w": 10083.0,
-      "low_52w": 6722.0,
+      "high_52w_close": 10083.0,
+      "low_52w_close": 6722.0,
       "fundamentals_UNVERIFIED": {
         "source": "yfinance info (not audited; verify on Screener/filings)",
         "trailing_pe": 35.02,
         "forward_pe": 28.08,
-        "roe": 0.2677,
-        "debt_to_equity": 2.05
+        "roe_pct": 26.77,
+        "debt_to_equity_x": 0.0205
       }
     },
     {
@@ -38,14 +38,14 @@
       "mfi14": 46.0,
       "atr14": 152.13,
       "avg_traded_value_20d_cr": 408.99,
-      "high_52w": 6350.5,
-      "low_52w": 4775.5,
+      "high_52w_close": 6350.5,
+      "low_52w_close": 4775.5,
       "fundamentals_UNVERIFIED": {
         "source": "yfinance info (not audited; verify on Screener/filings)",
         "trailing_pe": 18.06,
         "forward_pe": 16.8,
-        "roe": 0.2693,
-        "debt_to_equity": 6.01
+        "roe_pct": 26.93,
+        "debt_to_equity_x": 0.0601
       }
     },
     {
@@ -61,14 +61,14 @@
       "mfi14": 35.7,
       "atr14": 270.19,
       "avg_traded_value_20d_cr": 448.41,
-      "high_52w": 12361.0,
-      "low_52w": 8758.5,
+      "high_52w_close": 12361.0,
+      "low_52w_close": 8758.5,
       "fundamentals_UNVERIFIED": {
         "source": "yfinance info (not audited; verify on Screener/filings)",
         "trailing_pe": 21.39,
         "forward_pe": 19.78,
-        "roe": 0.3556,
-        "debt_to_equity": 69.65
+        "roe_pct": 35.56,
+        "debt_to_equity_x": 0.6965
       }
     },
     {
@@ -84,14 +84,14 @@
       "mfi14": 62.1,
       "atr14": 38.11,
       "avg_traded_value_20d_cr": 2994.81,
-      "high_52w": 1685.1,
-      "low_52w": 1205.9,
+      "high_52w_close": 1685.1,
+      "low_52w_close": 1205.9,
       "fundamentals_UNVERIFIED": {
         "source": "yfinance info (not audited; verify on Screener/filings)",
-        "trailing_pe": 20.86,
+        "trailing_pe": 20.42,
         "forward_pe": 16.93,
-        "roe": 0.1649,
-        "debt_to_equity": null
+        "roe_pct": 16.49,
+        "debt_to_equity_x": null
       }
     }
   ]
