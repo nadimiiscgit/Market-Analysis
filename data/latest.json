@@ -1,0 +1,98 @@
+{
+  "generated_at": "2026-12-06T08:55:50+00:00",
+  "rules": "Use only numbers in this file. STALE/FAILED/UNVERIFIED fields must not drive decisions.",
+  "stocks": [
+    {
+      "symbol": "POLYCAB",
+      "status": "OK",
+      "price_source": "Yahoo Finance via yfinance (unadjusted EOD)",
+      "last_bar_date": "2026-12-04",
+      "close": 7349.0,
+      "sma20": 7636.75,
+      "sma50": 7884.96,
+      "sma200": 8470.44,
+      "rsi14": 38.3,
+      "mfi14": 52.1,
+      "atr14": 226.0,
+      "avg_traded_value_20d_cr": 356.89,
+      "high_52w": 10083.0,
+      "low_52w": 6722.0,
+      "fundamentals_UNVERIFIED": {
+        "source": "yfinance info (not audited; verify on Screener/filings)",
+        "trailing_pe": 35.02,
+        "forward_pe": 28.08,
+        "roe": 0.2677,
+        "debt_to_equity": 2.05
+      }
+    },
+    {
+      "symbol": "HEROMOTOCO",
+      "status": "OK",
+      "price_source": "Yahoo Finance via yfinance (unadjusted EOD)",
+      "last_bar_date": "2026-12-04",
+      "close": 5413.0,
+      "sma20": 5481.32,
+      "sma50": 5296.58,
+      "sma200": 5253.54,
+      "rsi14": 49.3,
+      "mfi14": 46.0,
+      "atr14": 152.13,
+      "avg_traded_value_20d_cr": 408.99,
+      "high_52w": 6350.5,
+      "low_52w": 4775.5,
+      "fundamentals_UNVERIFIED": {
+        "source": "yfinance info (not audited; verify on Screener/filings)",
+        "trailing_pe": 18.06,
+        "forward_pe": 16.8,
+        "roe": 0.2693,
+        "debt_to_equity": 6.01
+      }
+    },
+    {
+      "symbol": "BAJAJ-AUTO",
+      "status": "OK",
+      "price_source": "Yahoo Finance via yfinance (unadjusted EOD)",
+      "last_bar_date": "2026-12-04",
+      "close": 10027.0,
+      "sma20": 10662.4,
+      "sma50": 10514.76,
+      "sma200": 10420.41,
+      "rsi14": 35.7,
+      "mfi14": 35.7,
+      "atr14": 270.19,
+      "avg_traded_value_20d_cr": 448.41,
+      "high_52w": 12361.0,
+      "low_52w": 8758.5,
+      "fundamentals_UNVERIFIED": {
+        "source": "yfinance info (not audited; verify on Screener/filings)",
+        "trailing_pe": 21.39,
+        "forward_pe": 19.78,
+        "roe": 0.3556,
+        "debt_to_equity": 69.65
+      }
+    },
+    {
+      "symbol": "ICICIBANK",
+      "status": "OK",
+      "price_source": "Yahoo Finance via yfinance (unadjusted EOD)",
+      "last_bar_date": "2026-12-04",
+      "close": 1663.0,
+      "sma20": 1607.81,
+      "sma50": 1460.64,
+      "sma200": 1377.06,
+      "rsi14": 64.8,
+      "mfi14": 62.1,
+      "atr14": 38.11,
+      "avg_traded_value_20d_cr": 2994.81,
+      "high_52w": 1685.1,
+      "low_52w": 1205.9,
+      "fundamentals_UNVERIFIED": {
+        "source": "yfinance info (not audited; verify on Screener/filings)",
+        "trailing_pe": 20.86,
+        "forward_pe": 16.93,
+        "roe": 0.1649,
+        "debt_to_equity": null
+      }
+    }
+  ]
+}
