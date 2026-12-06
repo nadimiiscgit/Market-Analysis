@@ -1,6 +1,8 @@
 """Pulls EOD prices for the watchlist, computes technicals, writes data/latest.json.
 Every field carries its source and date. Anything stale or missing is flagged, never filled in.
-Fundamentals from yfinance are marked UNVERIFIED: cross-check against Screener/filings."""
+Fundamentals from yfinance are marked UNVERIFIED: cross-check against Screener/filings.
+Units: roe_pct is a percent (26.8 = 26.8%); debt_to_equity_x is a ratio (0.70 = 0.70x).
+52-week high/low are CLOSING-price based, not intraday."""
 import json, sys
 from datetime import datetime, timezone, date
 from pathlib import Path
@@ -10,7 +12,8 @@ import pandas as pd
 import yfinance as yf
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_STALE_DAYS = 4  # covers weekends; beyond this the price is flagged STALE
+MAX_STALE_DAYS = 4        # covers weekends; beyond this the price is flagged STALE
+MAX_BAD_FRACTION = 0.05   # more than this share of stocks not OK blocks the whole run
 
 
 def rsi(close, n=14):
@@ -38,6 +41,27 @@ def num(x, nd=2):
     return None if x is None or pd.isna(x) else round(float(x), nd)
 
 
+def de_ratio(yahoo_de):
+    """Yahoo reports debtToEquity as a percent (69.65 = 0.6965x). Convert to a ratio."""
+    return None if yahoo_de is None or pd.isna(yahoo_de) else round(float(yahoo_de) / 100.0, 4)
+
+
+def roe_pct(yahoo_roe):
+    """Yahoo reports returnOnEquity as a decimal (0.2677). Convert to percent."""
+    return None if yahoo_roe is None or pd.isna(yahoo_roe) else round(float(yahoo_roe) * 100.0, 2)
+
+
+def price_status(age_days):
+    return "STALE" if age_days > MAX_STALE_DAYS else "OK"
+
+
+def evaluate_run(stocks):
+    """Freshness gate. Returns (blocked, not_ok_symbols)."""
+    bad = [s["symbol"] for s in stocks if s["status"] != "OK"]
+    blocked = (len(bad) / max(len(stocks), 1)) > MAX_BAD_FRACTION
+    return blocked, bad
+
+
 def process(symbol):
     ticker = symbol + ".NS"
     df = yf.Ticker(ticker).history(period="2y", auto_adjust=False)
@@ -49,7 +73,7 @@ def process(symbol):
     c = df["Close"]
     out = {
         "symbol": symbol,
-        "status": "STALE" if age > MAX_STALE_DAYS else "OK",
+        "status": price_status(age),
         "price_source": "Yahoo Finance via yfinance (unadjusted EOD)",
         "last_bar_date": str(last),
         "close": num(c.iloc[-1]),
@@ -60,8 +84,8 @@ def process(symbol):
         "mfi14": num(mfi(df).iloc[-1], 1),
         "atr14": num(atr(df).iloc[-1]),
         "avg_traded_value_20d_cr": num((c * df["Volume"]).tail(20).mean() / 1e7),
-        "high_52w": num(c.tail(252).max()),
-        "low_52w": num(c.tail(252).min()),
+        "high_52w_close": num(c.tail(252).max()),
+        "low_52w_close": num(c.tail(252).min()),
     }
     try:
         info = yf.Ticker(ticker).info
@@ -69,8 +93,8 @@ def process(symbol):
             "source": "yfinance info (not audited; verify on Screener/filings)",
             "trailing_pe": num(info.get("trailingPE")),
             "forward_pe": num(info.get("forwardPE")),
-            "roe": num(info.get("returnOnEquity"), 4),
-            "debt_to_equity": num(info.get("debtToEquity")),
+            "roe_pct": roe_pct(info.get("returnOnEquity")),
+            "debt_to_equity_x": de_ratio(info.get("debtToEquity")),
         }
     except Exception as e:
         out["fundamentals_UNVERIFIED"] = {"error": str(e)[:100]}
@@ -92,19 +116,18 @@ def main():
     }
     (ROOT / "data").mkdir(exist_ok=True)
     (ROOT / "data" / "history").mkdir(exist_ok=True)
-    bad = [s["symbol"] for s in stocks if s["status"] != "OK"]
-    # Freshness gate: never overwrite good data with a bad run.
-    if len(bad) / max(len(stocks), 1) > 0.05:
+    blocked, bad = evaluate_run(stocks)
+    status_path = ROOT / "data" / "last_run_status.json"
+    if blocked:
         status = {"generated_at": payload["generated_at"], "run": "BLOCKED",
                   "not_ok": {s["symbol"]: s["status"] for s in stocks if s["status"] != "OK"}}
-        (ROOT / "data" / "last_run_status.json").write_text(json.dumps(status, indent=2))
+        status_path.write_text(json.dumps(status, indent=2))
         print(f"BLOCKED: latest.json NOT updated; not OK: {bad}")
         sys.exit(1)
     text = json.dumps(payload, indent=2)
     (ROOT / "data" / "latest.json").write_text(text)
     (ROOT / "data" / "history" / f"{date.today()}.json").write_text(text)
-    (ROOT / "data" / "last_run_status.json").write_text(
-        json.dumps({"generated_at": payload["generated_at"], "run": "OK", "not_ok": {}}, indent=2))
+    status_path.write_text(json.dumps({"generated_at": payload["generated_at"], "run": "OK", "not_ok": {}}, indent=2))
     print(f"Wrote {len(stocks)} stocks; not OK: {bad or 'none'}")
 
 
