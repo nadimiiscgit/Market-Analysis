@@ -24,6 +24,7 @@ NSE_ANNUAL_REPORTS_URL = f"{NSE_HOME_URL}/api/annual-reports"
 
 EXCHANGE_ROOT_DOMAINS = (
     "nseindia.com",
+    "nseindia.in",
 )
 
 GOVERNANCE_ALERT_TERMS = (

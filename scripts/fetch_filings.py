@@ -37,7 +37,7 @@ def main() -> None:
         symbols = [r["symbol"] for r in load_universe_csv(ROOT / "config" / "watchlist.csv")]
 
     sess = requests.Session()
-    summary = {"symbols": {}, "red_flags": [], "downloads": []}
+    summary = {"symbols": {}, "red_flags": [], "downloads": [], "download_errors": []}
 
     with MarketDB(args.db) as db:
         for sym in symbols:
@@ -46,24 +46,32 @@ def main() -> None:
             all_rows = ann_rows + ar_rows
 
             if args.download_pdfs:
-                dl_count = 0
-                for row in all_rows:
-                    if dl_count >= args.max_downloads_per_symbol:
-                        break
-                    if row["category"] in ("ANNUAL_REPORT", "CONCALL_TRANSCRIPT") and row.get("attachment_url"):
-                        entry, dl_err = download_document(
-                            url=row["attachment_url"],
-                            docs_root=Path(args.docs_dir),
-                            symbol=sym,
-                            category=row["category"],
-                            filing_date=row["filing_date"],
-                            session=sess,
-                        )
-                        if entry:
-                            row["local_path"] = entry["local_path"]
-                            row["sha256"] = entry["sha256"]
-                            summary["downloads"].append(entry)
-                            dl_count += 1
+                ar_sorted = sorted(
+                    [r for r in all_rows if r["category"] == "ANNUAL_REPORT" and r.get("attachment_url")],
+                    key=lambda r: r.get("filing_date", ""),
+                    reverse=True,
+                )
+                cc_sorted = sorted(
+                    [r for r in all_rows if r["category"] == "CONCALL_TRANSCRIPT" and r.get("attachment_url")],
+                    key=lambda r: r.get("filing_date", ""),
+                    reverse=True,
+                )
+                candidates = ar_sorted[:1] + cc_sorted[:max(1, args.max_downloads_per_symbol)]
+                for row in candidates:
+                    entry, dl_err = download_document(
+                        url=row["attachment_url"],
+                        docs_root=Path(args.docs_dir),
+                        symbol=sym,
+                        category=row["category"],
+                        filing_date=row["filing_date"],
+                        session=sess,
+                    )
+                    if entry:
+                        row["local_path"] = entry["local_path"]
+                        row["sha256"] = entry["sha256"]
+                        summary["downloads"].append(entry)
+                    elif dl_err:
+                        summary["download_errors"].append({"symbol": sym, "url": row["attachment_url"], "error": dl_err})
 
             if all_rows:
                 db.upsert_corporate_filings(all_rows)
