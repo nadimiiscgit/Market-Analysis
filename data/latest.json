@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-07T15:17:36+00:00",
-  "code_commit": "ba56a844534a9645dec893cdd580fff3827ccfb0",
+  "generated_at": "2026-12-07T15:21:33+00:00",
+  "code_commit": "327e65d18b820429f0264757962fc9e4afb36983",
   "rules": "Use only numbers in this file. STALE/FAILED/UNVERIFIED fields must not drive decisions.",
   "benchmark_tri": {
     "index_name": "NIFTY_500_TRI",
@@ -9,7 +9,7 @@
     "scheme_code": "147625",
     "scheme_name": "Motilal Oswal Nifty 500 Index Fund - Direct Plan - Growth",
     "source": "AMFI NAVAll.txt proxy (Motilal Oswal Nifty 500 Index Fund - Direct Plan - Growth, code 147625)",
-    "fetched_at": "2026-12-07T15:17:36+00:00"
+    "fetched_at": "2026-12-07T15:21:33+00:00"
   },
   "stocks": [
     {
@@ -18,7 +18,7 @@
       "trading_days_stale": 0,
       "price_source": "Yahoo Finance via yfinance (split/dividend adjusted EOD)",
       "last_bar_date": "2026-12-07",
-      "fetched_at": "2026-12-07T15:17:31+00:00",
+      "fetched_at": "2026-12-07T15:21:27+00:00",
       "close": 7309.0,
       "sma20": 7609.75,
       "sma50": 7864.14,
@@ -35,7 +35,7 @@
       "fundamentals_UNVERIFIED": {
         "source": "yfinance info (not audited; verify on Screener/filings)",
         "as_of_date": "2026-12-07",
-        "fetched_at": "2026-12-07T15:17:31+00:00",
+        "fetched_at": "2026-12-07T15:21:27+00:00",
         "trailing_pe": 34.83,
         "forward_pe": 27.93,
         "roe_pct": 26.77,
@@ -49,7 +49,7 @@
       "trading_days_stale": 0,
       "price_source": "Yahoo Finance via yfinance (split/dividend adjusted EOD)",
       "last_bar_date": "2026-12-07",
-      "fetched_at": "2026-12-07T15:17:32+00:00",
+      "fetched_at": "2026-12-07T15:21:28+00:00",
       "close": 5415.0,
       "sma20": 5476.38,
       "sma50": 5297.42,
@@ -66,7 +66,7 @@
       "fundamentals_UNVERIFIED": {
         "source": "yfinance info (not audited; verify on Screener/filings)",
         "as_of_date": "2026-12-07",
-        "fetched_at": "2026-12-07T15:17:32+00:00",
+        "fetched_at": "2026-12-07T15:21:28+00:00",
         "trailing_pe": 18.07,
         "forward_pe": 16.8,
         "roe_pct": 26.93,
@@ -80,7 +80,7 @@
       "trading_days_stale": 0,
       "price_source": "Yahoo Finance via yfinance (split/dividend adjusted EOD)",
       "last_bar_date": "2026-12-07",
-      "fetched_at": "2026-12-07T15:17:32+00:00",
+      "fetched_at": "2026-12-07T15:21:29+00:00",
       "close": 10150.0,
       "sma20": 10632.0,
       "sma50": 10490.5,
@@ -97,7 +97,7 @@
       "fundamentals_UNVERIFIED": {
         "source": "yfinance info (not audited; verify on Screener/filings)",
         "as_of_date": "2026-12-07",
-        "fetched_at": "2026-12-07T15:17:32+00:00",
+        "fetched_at": "2026-12-07T15:21:29+00:00",
         "trailing_pe": 21.65,
         "forward_pe": 20.02,
         "roe_pct": 35.56,
@@ -111,7 +111,7 @@
       "trading_days_stale": 0,
       "price_source": "Yahoo Finance via yfinance (split/dividend adjusted EOD)",
       "last_bar_date": "2026-12-07",
-      "fetched_at": "2026-12-07T15:17:33+00:00",
+      "fetched_at": "2026-12-07T15:21:29+00:00",
       "close": 1652.2,
       "sma20": 1615.42,
       "sma50": 1466.89,
@@ -128,7 +128,7 @@
       "fundamentals_UNVERIFIED": {
         "source": "yfinance info (not audited; verify on Screener/filings)",
         "as_of_date": "2026-12-07",
-        "fetched_at": "2026-12-07T15:17:33+00:00",
+        "fetched_at": "2026-12-07T15:21:29+00:00",
         "trailing_pe": 20.72,
         "forward_pe": 16.82,
         "roe_pct": 16.49,
