@@ -5,7 +5,7 @@ version: "2.0"
 freshness:
   max_price_trading_days: 1
   min_universe_fresh_ratio: 0.95
-  max_tri_calendar_days: 2
+  max_tri_trading_days: 2
   max_macro_calendar_days: 35
   max_quarterly_calendar_days: 110
 

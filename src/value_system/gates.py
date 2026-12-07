@@ -47,7 +47,7 @@ def evaluate_gate0_freshness(
     cfg = thresholds["freshness"]
     max_price_td = int(cfg["max_price_trading_days"])
     min_fresh_ratio = float(cfg["min_universe_fresh_ratio"])
-    max_tri_cd = int(cfg["max_tri_calendar_days"])
+    max_tri_td = int(cfg.get("max_tri_trading_days", cfg.get("max_tri_calendar_days", 2)))
     max_macro_cd = int(cfg["max_macro_calendar_days"])
     max_q_cd = int(cfg.get("max_quarterly_calendar_days", 110))
 
@@ -90,9 +90,14 @@ def evaluate_gate0_freshness(
     if not tri_as_of_date:
         reasons.append("Benchmark TRI date missing")
     else:
-        tri_age = calendar_days_stale(tri_as_of_date, reference_date=reference_date)
-        if tri_age > max_tri_cd:
-            reasons.append(f"Benchmark TRI stale: {tri_age}d > {max_tri_cd}d")
+        tri_age = trading_days_stale(
+            tri_as_of_date,
+            reference_dt_utc=reference_dt_utc,
+            holidays=holidays,
+            reference_trading_day=reference_trading_day,
+        )
+        if tri_age > max_tri_td:
+            reasons.append(f"Benchmark TRI stale: {tri_age}TD > {max_tri_td}TD")
 
     macro_age = None
     if not macro_as_of_date:
@@ -119,7 +124,7 @@ def evaluate_gate0_freshness(
             "fresh_count": fresh_count,
             "fresh_ratio": round(fresh_ratio, 4),
             "stale_symbols": stale_symbols,
-            "tri_age_days": tri_age,
+            "tri_age_trading_days": tri_age,
             "macro_age_days": macro_age,
             "quarterly_age_days": q_age,
         },

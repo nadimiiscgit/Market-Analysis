@@ -19,21 +19,29 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Run unit tests before pipeline
         run: pytest -v
-      - name: Initialize local runner SQLite DB and ingest Stage A + AMFI TRI
+      - name: Auto-refresh RBI macro inputs
+        run: python scripts/update_macro.py
+      - name: Initialize local runner SQLite DB and ingest batched Stage A + AMFI TRI + Auto Financials
         run: |
           python scripts/init_db.py
-          python scripts/ingest_stage_a.py
+          python scripts/ingest_stage_a.py --auto-financials --max-auto-financials 20
       - name: Run deterministic Gates 0-9 pipeline and write immutable snapshot
         id: pipe
         continue-on-error: true
         run: python scripts/run_pipeline.py --mode monthly
-      - name: Commit immutable run snapshot (never commits market.db or private files)
+      - name: Commit immutable run snapshot and macro update (never commits market.db or private files)
         run: |
           git config user.name "data-bot"
           git config user.email "data-bot@users.noreply.github.com"
-          git add data/snapshots
+          git add data/snapshots config/macro.yaml
           git diff --staged --quiet || git commit -m "monthly pipeline snapshot $(date -u +%F) (${{ steps.pipe.outcome }})"
           git push
+      - name: Bridge monthly snapshot JSON to Gmail for Day-3 Gemini Review
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          SMTP_TO: ${{ secrets.SMTP_TO }}
+        run: python scripts/send_digest_email.py --kind monthly
       - name: Fail job if Gate 0 blocked pipeline
         if: steps.pipe.outcome != 'success'
         run: |

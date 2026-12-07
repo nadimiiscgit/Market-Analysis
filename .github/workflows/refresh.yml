@@ -19,6 +19,8 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Run unit tests before data refresh
         run: pytest -v
+      - name: Auto-refresh RBI macro inputs
+        run: python scripts/update_macro.py
       - name: Fetch EOD data and evaluate Gate 0 freshness
         id: fetch
         continue-on-error: true
@@ -27,9 +29,15 @@ jobs:
         run: |
           git config user.name "data-bot"
           git config user.email "data-bot@users.noreply.github.com"
-          git add data/latest.json data/last_run_status.json data/history
+          git add data/latest.json data/last_run_status.json data/history config/macro.yaml
           git diff --staged --quiet || git commit -m "data refresh $(date -u +%F) (${{ steps.fetch.outcome }})"
           git push
+      - name: Bridge weekly JSON to Gmail for Sunday Gemini Watchdog
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          SMTP_TO: ${{ secrets.SMTP_TO }}
+        run: python scripts/send_digest_email.py --kind weekly
       - name: Optional Telegram alert on BLOCKED or failed refresh
         if: steps.fetch.outcome != 'success' && secrets.TELEGRAM_BOT_TOKEN != '' && secrets.TELEGRAM_CHAT_ID != ''
         env:

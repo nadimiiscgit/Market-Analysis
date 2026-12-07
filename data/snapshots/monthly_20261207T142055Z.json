@@ -1,0 +1,327 @@
+{
+  "run_id": "monthly_20261207T142055Z",
+  "run_type": "monthly",
+  "as_of_date": "2026-12-07",
+  "created_at": "2026-12-07T14:20:55+00:00",
+  "code_commit": "070df6f5c59d0a1f287687383085048fb0158255",
+  "gate0_status": "PASS",
+  "execution_mode": "PAPER_ONLY",
+  "inputs_hash": "f1a0de58fd10db2c8d4cf0b5da51eb78975c29ec6e54a7b64f1a9b7aabdd4694",
+  "outputs_hash": "4fcd180e3e45f226ab4bcaf9b766ad2aee6949b2afcdc8c75d5192d903ab5011",
+  "inputs": {
+    "universe_count": 4,
+    "price_dates": {
+      "BAJAJ-AUTO": "2026-12-07",
+      "HEROMOTOCO": "2026-12-07",
+      "ICICIBANK": "2026-12-07",
+      "POLYCAB": "2026-12-07"
+    },
+    "tri_date": "2026-12-04",
+    "macro": {
+      "as_of_date": "2026-12-07",
+      "fetched_at": "2026-12-07T14:20:47+00:00",
+      "rbi_repo_rate_pct": 6.0,
+      "rbi_repo_source": "https://m.rbi.org.in/Scripts/BS_NSDPDisplay.aspx?param=4",
+      "india_10y_gsec_yield_pct": 7.3019,
+      "india_10y_gsec_source": "https://m.rbi.org.in/Scripts/BS_NSDPDisplay.aspx?param=4",
+      "india_10y_gsec_verified": true,
+      "liquid_fund_proxy_yield_pct": 6.5,
+      "liquid_fund_source": "Approximate overnight/liquid fund yield; update from AMFI NAV",
+      "cpi_yoy_pct": 6.1,
+      "gdp_fy27_projection_pct": 7.5,
+      "macro_notes": "Auto-refreshed from RBI Current Rates (2026-12-07): Repo 6.0%, 6.94% GS 2036 yield 7.3019%."
+    },
+    "thresholds_version": "2.0",
+    "go_no_go": {
+      "real_money_allowed": false,
+      "execution_mode": "PAPER_ONLY",
+      "passed_count": 0,
+      "total_checks": 6,
+      "unmet_checks": [
+        "two_paper_cycles_no_overrides",
+        "manual_recheck_two_reports",
+        "historical_governance_veto_test",
+        "freshness_gate_block_test",
+        "full_decision_log_maintained",
+        "written_lockin_and_max_loss_tolerance"
+      ]
+    }
+  },
+  "outputs": {
+    "gate0": {
+      "gate": "GATE_0_FRESHNESS",
+      "status": "PASS",
+      "binding_veto": false,
+      "flags": [],
+      "reasons": [],
+      "metrics": {
+        "universe_size": 4,
+        "fresh_count": 4,
+        "fresh_ratio": 1.0,
+        "stale_symbols": {},
+        "tri_age_trading_days": 1,
+        "macro_age_days": 0,
+        "quarterly_age_days": null
+      }
+    },
+    "shortlist": [
+      {
+        "symbol": "HEROMOTOCO",
+        "sector": "Automobiles",
+        "is_financial": false,
+        "roce_5y_median_pct": 29.14,
+        "roe_5y_median_pct": 21.94,
+        "earnings_yield_pct": 5.53,
+        "ey_minus_gsec_pct": -1.77,
+        "sector_score": 3.5,
+        "gate3_rank_score": 1.3618,
+        "gate3_rank": 1,
+        "shortlisted": true
+      },
+      {
+        "symbol": "BAJAJ-AUTO",
+        "sector": "Automobiles",
+        "is_financial": false,
+        "roce_5y_median_pct": 25.72,
+        "roe_5y_median_pct": 23.71,
+        "earnings_yield_pct": 4.62,
+        "ey_minus_gsec_pct": -2.68,
+        "sector_score": 3.5,
+        "gate3_rank_score": 0.8723,
+        "gate3_rank": 2,
+        "shortlisted": true
+      },
+      {
+        "symbol": "ICICIBANK",
+        "sector": "Private Banks",
+        "is_financial": true,
+        "roce_5y_median_pct": null,
+        "roe_5y_median_pct": 16.07,
+        "earnings_yield_pct": 4.93,
+        "ey_minus_gsec_pct": -2.37,
+        "sector_score": 3.5,
+        "gate3_rank_score": 0.4983,
+        "gate3_rank": 3,
+        "shortlisted": true
+      },
+      {
+        "symbol": "POLYCAB",
+        "sector": "Electrical Equipment",
+        "is_financial": false,
+        "roce_5y_median_pct": 23.54,
+        "roe_5y_median_pct": 21.17,
+        "earnings_yield_pct": 2.87,
+        "ey_minus_gsec_pct": -4.43,
+        "sector_score": 4.0,
+        "gate3_rank_score": 0.2258,
+        "gate3_rank": 4,
+        "shortlisted": true
+      }
+    ],
+    "decisions": [
+      {
+        "symbol": "BAJAJ-AUTO",
+        "final_status": "FAIL",
+        "failed_gate": "GATE_2_QUANT_SCREEN",
+        "veto_reason": null,
+        "flags": [],
+        "gates": [
+          {
+            "gate": "GATE_0_FRESHNESS",
+            "status": "PASS",
+            "binding_veto": false,
+            "flags": [],
+            "reasons": [],
+            "metrics": {
+              "universe_size": 4,
+              "fresh_count": 4,
+              "fresh_ratio": 1.0,
+              "stale_symbols": {},
+              "tri_age_trading_days": 1,
+              "macro_age_days": 0,
+              "quarterly_age_days": null
+            }
+          },
+          {
+            "gate": "GATE_1_LIQUIDITY_SIZE",
+            "status": "PASS",
+            "binding_veto": false,
+            "flags": [],
+            "reasons": [],
+            "metrics": {
+              "cmp": 10150.0,
+              "adtv_20d_cr": 451.86
+            }
+          },
+          {
+            "gate": "GATE_2_QUANT_SCREEN",
+            "status": "FAIL",
+            "binding_veto": false,
+            "flags": [],
+            "reasons": [
+              "D/E 0.58x > 0.5x",
+              "5Y OCF/PAT 0.41 < 0.75"
+            ],
+            "metrics": {
+              "roce_5y_median_pct": 25.72,
+              "roe_5y_median_pct": 23.71,
+              "debt_to_equity_x": 0.583,
+              "sales_cagr_5y_pct": 19.49,
+              "ocf_to_pat_5y": 0.409,
+              "gnpa_pct": null,
+              "nnpa_pct": null
+            }
+          }
+        ]
+      },
+      {
+        "symbol": "HEROMOTOCO",
+        "final_status": "HOLD_PENDING_VERIFICATION",
+        "failed_gate": "GATE_2_QUANT_SCREEN",
+        "veto_reason": null,
+        "flags": [],
+        "gates": [
+          {
+            "gate": "GATE_0_FRESHNESS",
+            "status": "PASS",
+            "binding_veto": false,
+            "flags": [],
+            "reasons": [],
+            "metrics": {
+              "universe_size": 4,
+              "fresh_count": 4,
+              "fresh_ratio": 1.0,
+              "stale_symbols": {},
+              "tri_age_trading_days": 1,
+              "macro_age_days": 0,
+              "quarterly_age_days": null
+            }
+          },
+          {
+            "gate": "GATE_1_LIQUIDITY_SIZE",
+            "status": "PASS",
+            "binding_veto": false,
+            "flags": [],
+            "reasons": [],
+            "metrics": {
+              "cmp": 5415.0,
+              "adtv_20d_cr": 415.14
+            }
+          },
+          {
+            "gate": "GATE_2_QUANT_SCREEN",
+            "status": "HOLD_PENDING_VERIFICATION",
+            "binding_veto": false,
+            "flags": [],
+            "reasons": [
+              "Missing Stage B 5Y OCF/PAT ratio"
+            ],
+            "metrics": {}
+          }
+        ]
+      },
+      {
+        "symbol": "ICICIBANK",
+        "final_status": "HOLD_PENDING_VERIFICATION",
+        "failed_gate": "GATE_2_QUANT_SCREEN",
+        "veto_reason": null,
+        "flags": [],
+        "gates": [
+          {
+            "gate": "GATE_0_FRESHNESS",
+            "status": "PASS",
+            "binding_veto": false,
+            "flags": [],
+            "reasons": [],
+            "metrics": {
+              "universe_size": 4,
+              "fresh_count": 4,
+              "fresh_ratio": 1.0,
+              "stale_symbols": {},
+              "tri_age_trading_days": 1,
+              "macro_age_days": 0,
+              "quarterly_age_days": null
+            }
+          },
+          {
+            "gate": "GATE_1_LIQUIDITY_SIZE",
+            "status": "PASS",
+            "binding_veto": false,
+            "flags": [],
+            "reasons": [],
+            "metrics": {
+              "cmp": 1652.2,
+              "adtv_20d_cr": 2775.59
+            }
+          },
+          {
+            "gate": "GATE_2_QUANT_SCREEN",
+            "status": "HOLD_PENDING_VERIFICATION",
+            "binding_veto": false,
+            "flags": [],
+            "reasons": [
+              "Missing Stage B GNPA/NNPA for financial institution"
+            ],
+            "metrics": {}
+          }
+        ]
+      },
+      {
+        "symbol": "POLYCAB",
+        "final_status": "HOLD_PENDING_VERIFICATION",
+        "failed_gate": "GATE_2_QUANT_SCREEN",
+        "veto_reason": null,
+        "flags": [],
+        "gates": [
+          {
+            "gate": "GATE_0_FRESHNESS",
+            "status": "PASS",
+            "binding_veto": false,
+            "flags": [],
+            "reasons": [],
+            "metrics": {
+              "universe_size": 4,
+              "fresh_count": 4,
+              "fresh_ratio": 1.0,
+              "stale_symbols": {},
+              "tri_age_trading_days": 1,
+              "macro_age_days": 0,
+              "quarterly_age_days": null
+            }
+          },
+          {
+            "gate": "GATE_1_LIQUIDITY_SIZE",
+            "status": "PASS",
+            "binding_veto": false,
+            "flags": [],
+            "reasons": [],
+            "metrics": {
+              "cmp": 7309.0,
+              "adtv_20d_cr": 359.6
+            }
+          },
+          {
+            "gate": "GATE_2_QUANT_SCREEN",
+            "status": "HOLD_PENDING_VERIFICATION",
+            "binding_veto": false,
+            "flags": [],
+            "reasons": [
+              "Missing Stage B 5Y OCF/PAT ratio"
+            ],
+            "metrics": {}
+          }
+        ]
+      }
+    ],
+    "qualified_candidates": [],
+    "portfolio_plan": {
+      "action": "NO_BUY_CASH_DEFAULT",
+      "execution_mode": "PAPER_ONLY",
+      "real_money_allowed": false,
+      "orders": [],
+      "remaining_cash_inr": 100000.0,
+      "note": "Rule 3: No stock cleared all gates. Stay in cash / liquid fund."
+    },
+    "technical_errors": {}
+  }
+}
