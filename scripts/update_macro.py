@@ -68,7 +68,23 @@ def main() -> None:
         changed = True
 
     if changed:
+        material_keys = (
+            "as_of_date",
+            "rbi_repo_rate_pct",
+            "india_10y_gsec_yield_pct",
+            "india_10y_gsec_verified",
+            "macro_notes",
+        )
         updated["as_of_date"] = live["as_of_date"]
+        materially_changed = any(updated.get(k) != existing.get(k) for k in material_keys)
+        if not materially_changed:
+            print(json.dumps({
+                "status": "UNCHANGED",
+                "as_of_date": existing.get("as_of_date"),
+                "rbi_repo_rate_pct": existing.get("rbi_repo_rate_pct"),
+                "india_10y_gsec_yield_pct": existing.get("india_10y_gsec_yield_pct"),
+            }, indent=2))
+            return
         updated["fetched_at"] = live["fetched_at"]
         atomic_write_text(macro_path, render_macro_yaml(updated))
         print(json.dumps({

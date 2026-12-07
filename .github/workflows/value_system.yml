@@ -68,7 +68,7 @@ jobs:
           git add data/latest.json data/last_run_status.json data/history config/macro.yaml
           if ! git diff --staged --quiet; then
             git commit -m "data refresh $(date -u +%F) (${{ steps.fetch.outcome }})"
-            git pull --rebase origin main
+            git pull --rebase -X theirs origin main
             git push
           fi
       - name: Bridge weekly JSON to Gmail for Sunday Gemini Watchdog
@@ -96,6 +96,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -118,7 +120,7 @@ jobs:
           git add data/snapshots config/macro.yaml
           if ! git diff --staged --quiet; then
             git commit -m "monthly pipeline snapshot $(date -u +%F) (${{ steps.pipe.outcome }})"
-            git pull --rebase origin main
+            git pull --rebase -X theirs origin main
             git push
           fi
       - name: Bridge monthly snapshot JSON to Gmail for Day-3 Gemini Review

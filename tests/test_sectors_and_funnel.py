@@ -171,3 +171,17 @@ def test_pipeline_wires_shareholding_pledge_veto_and_emits_gate_funnel():
             assert funnel["gate1_sizeable_liquid_count"] == 1
             assert funnel["by_final_status"]["NOT_SIZEABLE"] == 1
             assert funnel["by_final_status"]["VETO_PLEDGE"] == 1
+
+
+def test_rank_gate3_shortlist_handles_missing_financial_roe():
+    from value_system.gates import rank_gate3_shortlist
+
+    cfg = load_system_config(ROOT / "config")
+    pool = [
+        {"symbol": "FIN_NONE", "sector": "Financial Services", "is_financial": True, "roe_5y_median_pct": None, "roce_5y_median_pct": None, "earnings_yield_pct": None},
+        {"symbol": "NONFIN_ROE_ONLY", "sector": "Capital Goods", "is_financial": False, "roe_5y_median_pct": 22.0, "roce_5y_median_pct": None, "earnings_yield_pct": 6.5},
+    ]
+    ranked = rank_gate3_shortlist(pool, gsec_10y_pct=7.3, sector_scores={"Default": 3.0}, thresholds=cfg.thresholds)
+    assert len(ranked) == 2
+    assert ranked[0]["symbol"] == "NONFIN_ROE_ONLY"
+    assert ranked[1]["symbol"] == "FIN_NONE"

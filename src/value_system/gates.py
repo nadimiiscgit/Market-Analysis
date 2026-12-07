@@ -303,8 +303,14 @@ def rank_gate3_shortlist(
     max_n = int(thresholds["gate3_shortlist"]["shortlist_max"])
     scored: List[Dict[str, Any]] = []
     for c in candidates:
-        q_metric = float(c.get("roe_5y_median_pct") if c.get("is_financial") else c.get("roce_5y_median_pct") or 0.0)
-        ey = float(c.get("earnings_yield_pct") or 0.0)
+        raw_q = (
+            c.get("roe_5y_median_pct")
+            if c.get("is_financial")
+            else (c.get("roce_5y_median_pct") if c.get("roce_5y_median_pct") is not None else c.get("roe_5y_median_pct"))
+        )
+        q_metric = float(raw_q if raw_q is not None else 0.0)
+        raw_ey = c.get("earnings_yield_pct")
+        ey = float(raw_ey if raw_ey is not None else 0.0)
         ey_spread = ey - float(gsec_10y_pct)
         sec = str(c.get("sector") or "Default")
         sec_score = float(sector_scores.get(sec, sector_scores.get("Default", 3.0)))
