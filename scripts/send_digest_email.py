@@ -92,6 +92,10 @@ def build_monthly_body(snap: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+import ssl
+import time
+
+
 def send_email(
     subject: str,
     body: str,
@@ -100,7 +104,7 @@ def send_email(
     smtp_pass: str,
     smtp_to: str,
     smtp_host: str = "smtp.gmail.com",
-    smtp_port: int = 587,
+    smtp_port: int = 465,
 ) -> None:
     msg = EmailMessage()
     msg["Subject"] = subject
@@ -113,10 +117,38 @@ def send_email(
             data = path.read_bytes()
             msg.add_attachment(data, maintype="application", subtype="json", filename=path.name)
 
-    with smtplib.SMTP(smtp_host, smtp_port, timeout=30) as server:
-        server.starttls()
-        server.login(smtp_user, smtp_pass)
-        server.send_message(msg)
+    ctx = ssl.create_default_context()
+    errors: List[str] = []
+
+    # 1) Try implicit TLS on port 465 first (most reliable on GitHub Actions -> Gmail)
+    try:
+        with smtplib.SMTP_SSL(smtp_host, 465, timeout=30, context=ctx) as server:
+            server.ehlo()
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+            return
+    except Exception as exc:
+        errors.append(f"SSL:465 -> {type(exc).__name__}: {exc}")
+        time.sleep(2)
+
+    # 2) Fallback to STARTTLS on port 587 with explicit EHLO before & after TLS upgrade
+    try:
+        with smtplib.SMTP(smtp_host, 587, timeout=30) as server:
+            server.ehlo()
+            server.starttls(context=ctx)
+            server.ehlo()
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+            return
+    except Exception as exc:
+        errors.append(f"STARTTLS:587 -> {type(exc).__name__}: {exc}")
+
+    # Safe non-secret diagnostics so misconfigured secrets are immediately obvious
+    diag = (
+        f"user_has_at={'@' in smtp_user}, user_len={len(smtp_user)}, "
+        f"app_pass_len={len(smtp_pass)} (expected 16 for Google App Password)"
+    )
+    raise RuntimeError(f"Gmail SMTP send failed ({diag}): {' | '.join(errors)}")
 
 
 def main() -> None:
@@ -153,9 +185,9 @@ def main() -> None:
         print(f"SUBJECT: {subject}\nATTACHMENTS: {[p.name for p in attachments]}\n\n{body}")
         return
 
-    smtp_user = os.environ.get("SMTP_USER", "").strip()
-    smtp_pass = os.environ.get("SMTP_APP_PASSWORD", "").strip()
-    smtp_to = os.environ.get("SMTP_TO", "").strip() or smtp_user
+    smtp_user = "".join(os.environ.get("SMTP_USER", "").split())
+    smtp_pass = "".join(os.environ.get("SMTP_APP_PASSWORD", "").split())
+    smtp_to = "".join(os.environ.get("SMTP_TO", "").split()) or smtp_user
 
     if not smtp_user or not smtp_pass:
         print("SMTP_USER / SMTP_APP_PASSWORD not set; skipping Gmail digest bridge.")
