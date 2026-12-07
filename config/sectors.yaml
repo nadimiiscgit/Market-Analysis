@@ -1,21 +1,37 @@
 # Semi-Annual Sector Scoring (Reviewed every April and October)
 # Scale: 1 (structural headwind) to 5 (strong secular tailwind). Neutral = 3.
-as_of_date: "2026-12-06"
+# Covers all 21 official NSE Nifty 500 sector labels plus backward-compatible aliases.
+as_of_date: "2026-12-07"
 next_review_date: "2027-04-01"
 cadence: "semi-annual"
 
 scores:
   Capital Goods: 4.0
   Electrical Equipment: 4.0
+  Healthcare: 3.8
+  Pharmaceuticals: 3.8
   Financial Services: 3.5
   Private Banks: 3.5
+  Automobile and Auto Components: 3.5
   Automobiles: 3.5
-  Pharmaceuticals: 3.5
-  Healthcare: 3.5
-  Information Technology: 3.0
+  Consumer Durables: 3.5
+  Consumer Services: 3.5
+  Information Technology: 3.3
+  Fast Moving Consumer Goods: 3.2
+  FMCG: 3.2
+  Power: 3.2
+  Construction: 3.2
+  Construction Materials: 3.0
+  Services: 3.0
   Consumer Discretionary: 3.0
-  FMCG: 3.0
-  Chemicals: 2.5
+  Diversified: 3.0
+  Realty: 2.8
+  Telecommunication: 2.8
+  Textiles: 2.8
+  Chemicals: 2.7
+  Metals & Mining: 2.5
   Metals: 2.5
+  Oil Gas & Consumable Fuels: 2.5
   Oil and Gas: 2.5
+  Media Entertainment & Publication: 2.3
   Default: 3.0

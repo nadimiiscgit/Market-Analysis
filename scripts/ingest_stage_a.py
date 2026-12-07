@@ -29,7 +29,7 @@ from value_system.ingest.prices import (
     fetch_yfinance_stage_a_info,
     load_nse_bhavcopy_file,
 )
-from value_system.ingest.shareholding import fetch_nse_shareholding
+from value_system.ingest.shareholding import fetch_nse_shareholding, load_shareholding_csv
 from value_system.ingest.tri import fetch_amfi_nifty500_tri_proxy
 from value_system.ingest.universe import load_universe_csv
 from value_system.technicals import compute_technical_snapshot
@@ -42,8 +42,13 @@ def _select_top_candidates_for_auto_financials(
     max_share_price: float,
     min_adtv_cr: float,
     limit: int,
+    is_financial_by_sym: Dict[str, bool] | None = None,
+    min_roe_nf: float = 15.0,
+    min_roe_fin: float = 14.0,
+    max_de_nf: float = 0.50,
 ) -> List[str]:
-    """Prioritize watchlist + Gate-1-passing highest ROE/earnings-yield stocks (never alphabetical)."""
+    """Prioritize watchlist + Gate-1 & Stage-A quality-hygiene passers (never distressed/alphabetical)."""
+    fin_map = is_financial_by_sym or {}
     scored: List[Tuple[int, float, str]] = []
     for sym, bars in bars_by_sym.items():
         try:
@@ -58,9 +63,23 @@ def _select_top_candidates_for_auto_financials(
         if not in_watch and (close > max_share_price or adtv < min_adtv_cr):
             continue
         sa = stage_a_by_sym.get(sym) or {}
-        roe = float(sa.get("roe_pct") or 0.0)
-        ey = float(sa.get("earnings_yield_pct") or 0.0)
-        score = 0.6 * roe + 0.4 * ey
+        raw_roe = sa.get("roe_pct")
+        raw_ey = sa.get("earnings_yield_pct")
+        raw_de = sa.get("debt_to_equity_x")
+        is_fin = bool(fin_map.get(sym, False))
+
+        if not in_watch:
+            min_q = min_roe_fin if is_fin else min_roe_nf
+            if raw_roe is None or float(raw_roe) < min_q:
+                continue
+            if not is_fin and raw_de is not None and float(raw_de) > max_de_nf:
+                continue
+            if raw_ey is None or float(raw_ey) <= 0:
+                continue
+
+        roe_capped = min(max(float(raw_roe or 0.0), 0.0), 40.0)
+        ey_capped = min(max(float(raw_ey or 0.0), 0.0), 15.0)
+        score = 0.6 * (roe_capped / 8.0) + 0.4 * (ey_capped / 3.0)
         scored.append((in_watch, score, sym))
 
     scored.sort(key=lambda x: (-x[0], -x[1], x[2]))
@@ -108,7 +127,16 @@ def main() -> None:
         uni_rows = load_universe_csv(uni_path)
         db.upsert_universe(uni_rows)
         symbols = [r["symbol"] for r in uni_rows]
+        is_fin_map = {r["symbol"]: bool(r.get("is_financial")) for r in uni_rows}
         sym_set = set(symbols)
+
+        # Auto-load verified public NSE promoter pledge CSV if committed under config/
+        pledge_csv = ROOT / "config" / "promoter_pledge.csv"
+        if pledge_csv.exists():
+            pledge_rows = load_shareholding_csv(pledge_csv)
+            if pledge_rows:
+                n_pl = db.upsert_shareholding(pledge_rows)
+                print(f"Loaded {n_pl} shareholding/pledge records from {pledge_csv.name}")
 
         if args.bhavcopy:
             bhav_rows = load_nse_bhavcopy_file(Path(args.bhavcopy), symbols_filter=sym_set)
@@ -151,6 +179,10 @@ def main() -> None:
                 max_share_price=max_price,
                 min_adtv_cr=min_adtv,
                 limit=args.max_auto_financials,
+                is_financial_by_sym=is_fin_map,
+                min_roe_nf=float(cfg.thresholds["gate2_non_financial"]["min_roce_5y_median_pct"]),
+                min_roe_fin=float(cfg.thresholds["gate2_financial"]["min_roe_5y_median_pct"]),
+                max_de_nf=float(cfg.thresholds["gate2_non_financial"]["max_debt_to_equity"]),
             )
 
             if args.auto_financials and top_targets:

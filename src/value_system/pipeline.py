@@ -88,6 +88,7 @@ def run_monthly_or_weekly_pipeline(
     consensus_map = consensus_targets_by_symbol or {}
 
     decisions: List[Dict[str, Any]] = []
+    gate1_pass_count = 0
     stage_a_pool: List[Dict[str, Any]] = []
     qualified_candidates: List[Dict[str, Any]] = []
 
@@ -133,14 +134,7 @@ def run_monthly_or_weekly_pipeline(
             and float(g1_adtv) >= float(g1_cfg["min_adtv_20d_cr"])
         )
         if passes_g1_for_shortlist:
-            stage_a_pool.append({
-                "symbol": sym,
-                "sector": sector,
-                "is_financial": is_fin,
-                "roce_5y_median_pct": quant_metrics["roce_5y_median_pct"],
-                "roe_5y_median_pct": quant_metrics["roe_5y_median_pct"],
-                "earnings_yield_pct": stage_a.get("earnings_yield_pct"),
-            })
+            gate1_pass_count += 1
 
         # Compute Gate 6 Valuation deterministically if Stage B audited data exists
         val_res: Optional[ValuationResult] = None
@@ -237,6 +231,35 @@ def run_monthly_or_weekly_pipeline(
             created_at=created_at,
         )
 
+        # Gate 3 shortlist eligibility: must pass Gate 1, must NOT have failed/vetoed any gate,
+        # and must satisfy Stage A/B quality & leverage hygiene (blocks distorted/distressed names like IDEA/CHENNPETRO)
+        hard_excluded = {"FAIL", "NOT_SIZEABLE", "VETO_PLEDGE", "VETO_GOVERNANCE", "VETO_BEAR_CASE", "BLOCKED_STALE"}
+        if passes_g1_for_shortlist and decision["final_status"] not in hard_excluded:
+            ey_val = stage_a.get("earnings_yield_pct")
+            if is_fin:
+                q_val = quant_metrics.get("roe_5y_median_pct")
+                min_q = float(cfg.thresholds["gate2_financial"]["min_roe_5y_median_pct"])
+                hygiene_ok = (q_val is not None and float(q_val) >= min_q and ey_val is not None and float(ey_val) > 0)
+            else:
+                q_val = quant_metrics.get("roce_5y_median_pct")
+                if q_val is None:
+                    q_val = quant_metrics.get("roe_5y_median_pct")
+                min_q = float(cfg.thresholds["gate2_non_financial"]["min_roce_5y_median_pct"])
+                max_de = float(cfg.thresholds["gate2_non_financial"]["max_debt_to_equity"])
+                de_val = quant_metrics.get("debt_to_equity_x")
+                de_ok = (de_val is None) or (float(de_val) <= max_de)
+                hygiene_ok = (q_val is not None and float(q_val) >= min_q and de_ok and ey_val is not None and float(ey_val) > 0)
+            if hygiene_ok:
+                stage_a_pool.append({
+                    "symbol": sym,
+                    "sector": sector,
+                    "is_financial": is_fin,
+                    "roce_5y_median_pct": quant_metrics["roce_5y_median_pct"],
+                    "roe_5y_median_pct": quant_metrics["roe_5y_median_pct"],
+                    "debt_to_equity_x": quant_metrics["debt_to_equity_x"],
+                    "earnings_yield_pct": ey_val,
+                })
+
         if decision["final_status"] == "QUALIFIED_BUY_CANDIDATE" and val_res is not None:
             qualified_candidates.append({
                 "symbol": sym,
@@ -261,7 +284,8 @@ def run_monthly_or_weekly_pipeline(
     gate_funnel = {
         "universe_total": len(universe),
         "gate0_status": gate0.status,
-        "gate1_sizeable_liquid_count": len(stage_a_pool),
+        "gate1_sizeable_liquid_count": gate1_pass_count,
+        "gate3_eligible_pool_count": len(stage_a_pool),
         "gate3_shortlist_count": sum(1 for s in shortlist if s.get("shortlisted")),
         "qualified_buy_candidates": len(qualified_candidates),
         "by_final_status": dict(sorted(status_counts.items())),

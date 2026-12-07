@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from ingest_stage_a import _select_top_candidates_for_auto_financials
 from value_system.config import SystemConfig, load_system_config
 from value_system.db import MarketDB
+from value_system.gates import rank_gate3_shortlist
 from value_system.pipeline import run_monthly_or_weekly_pipeline
 from value_system.sectors import (
     compute_sector_scores,
@@ -60,14 +61,14 @@ def test_sector_scoring_components_and_yaml_writer():
     res = compute_sector_scores(
         [
             {"sector": "Capital Goods", "is_financial": False, "roce_pct": 28.0, "growth_3y_pct": 18.0, "trailing_pe": 18.0},
-            {"sector": "Metals", "is_financial": False, "roce_pct": 10.0, "growth_3y_pct": 4.0, "trailing_pe": 24.0},
-            {"sector": "Private Banks", "is_financial": True, "roe_pct": 17.0, "growth_3y_pct": 15.0, "trailing_pe": 16.0},
+            {"sector": "Metals & Mining", "is_financial": False, "roce_pct": 10.0, "growth_3y_pct": 4.0, "trailing_pe": 24.0},
+            {"sector": "Financial Services", "is_financial": True, "roe_pct": 17.0, "growth_3y_pct": 15.0, "trailing_pe": 16.0},
         ],
-        hist_sector_pe_medians={"Capital Goods": 22.0, "Metals": 16.0, "Private Banks": 18.0},
-        tailwind_scores={"Capital Goods": 4.5, "Metals": 2.0},
+        hist_sector_pe_medians={"Capital Goods": 22.0, "Metals & Mining": 16.0, "Financial Services": 18.0},
+        tailwind_scores={"Capital Goods": 4.5, "Metals & Mining": 2.0},
     )
-    assert res["scores"]["Capital Goods"] > res["scores"]["Metals"]
-    assert 1.0 <= res["scores"]["Private Banks"] <= 5.0
+    assert res["scores"]["Capital Goods"] > res["scores"]["Metals & Mining"]
+    assert 1.0 <= res["scores"]["Financial Services"] <= 5.0
     assert res["scores"]["Default"] == 3.0
 
     assert next_semi_annual_review_date(date(2026, 12, 7)) == "2027-04-01"
@@ -86,16 +87,20 @@ def test_top_candidate_selector_ranks_gate1_passers_not_alphabetically():
     bars = {
         "AAA_EXPENSIVE": _synth_bars("AAA_EXPENSIVE", price=25000.0),  # > 12000 fails Gate 1
         "BBB_ILLIQUID": _synth_bars("BBB_ILLIQUID", price=500.0, volume=1000.0),  # ADTV < 2 Cr fails Gate 1
-        "MMM_LOWQ": _synth_bars("MMM_LOWQ", price=500.0),
+        "CCC_HIGHDEBT": _synth_bars("CCC_HIGHDEBT", price=500.0),  # D/E > 0.50 excluded
+        "DDD_DISTRESSED": _synth_bars("DDD_DISTRESSED", price=12.0),  # ROE=None excluded
+        "MMM_LOWQ": _synth_bars("MMM_LOWQ", price=500.0),  # ROE 12% < 15% excluded
         "ZZZ_HIGHQ": _synth_bars("ZZZ_HIGHQ", price=500.0),
         "WATCH1": _synth_bars("WATCH1", price=1000.0),
     }
     sa = {
-        "AAA_EXPENSIVE": {"roe_pct": 40.0, "earnings_yield_pct": 8.0},
-        "BBB_ILLIQUID": {"roe_pct": 40.0, "earnings_yield_pct": 8.0},
-        "MMM_LOWQ": {"roe_pct": 12.0, "earnings_yield_pct": 4.0},
-        "ZZZ_HIGHQ": {"roe_pct": 30.0, "earnings_yield_pct": 9.0},
-        "WATCH1": {"roe_pct": 10.0, "earnings_yield_pct": 3.0},
+        "AAA_EXPENSIVE": {"roe_pct": 40.0, "earnings_yield_pct": 8.0, "debt_to_equity_x": 0.1},
+        "BBB_ILLIQUID": {"roe_pct": 40.0, "earnings_yield_pct": 8.0, "debt_to_equity_x": 0.1},
+        "CCC_HIGHDEBT": {"roe_pct": 35.0, "earnings_yield_pct": 12.0, "debt_to_equity_x": 1.8},
+        "DDD_DISTRESSED": {"roe_pct": None, "earnings_yield_pct": 28.0, "debt_to_equity_x": None},
+        "MMM_LOWQ": {"roe_pct": 12.0, "earnings_yield_pct": 4.0, "debt_to_equity_x": 0.1},
+        "ZZZ_HIGHQ": {"roe_pct": 30.0, "earnings_yield_pct": 9.0, "debt_to_equity_x": 0.1},
+        "WATCH1": {"roe_pct": 10.0, "earnings_yield_pct": 3.0, "debt_to_equity_x": 0.1},
     }
     picked = _select_top_candidates_for_auto_financials(
         bars_by_sym=bars,
@@ -103,12 +108,9 @@ def test_top_candidate_selector_ranks_gate1_passers_not_alphabetically():
         watchlist_syms={"WATCH1"},
         max_share_price=12000.0,
         min_adtv_cr=2.0,
-        limit=3,
+        limit=5,
     )
-    assert picked[0] == "WATCH1"
-    assert picked[1] == "ZZZ_HIGHQ"
-    assert "AAA_EXPENSIVE" not in picked
-    assert "BBB_ILLIQUID" not in picked
+    assert picked == ["WATCH1", "ZZZ_HIGHQ"]
 
 
 def test_pipeline_wires_shareholding_pledge_veto_and_emits_gate_funnel():
@@ -118,16 +120,22 @@ def test_pipeline_wires_shareholding_pledge_veto_and_emits_gate_funnel():
         snap_dir = Path(tmp) / "snapshots"
         with MarketDB(db_path) as db:
             uni = [
-                {"symbol": "BIGPX", "name": "Too Expensive", "sector": "Auto", "is_financial": False, "active": True, "source": "test", "as_of_date": "2026-12-07", "fetched_at": "2026-12-07T09:00:00+00:00"},
+                {"symbol": "BIGPX", "name": "Too Expensive", "sector": "Automobile and Auto Components", "is_financial": False, "active": True, "source": "test", "as_of_date": "2026-12-07", "fetched_at": "2026-12-07T09:00:00+00:00"},
                 {"symbol": "PLEDGED", "name": "High Pledge Co", "sector": "Capital Goods", "is_financial": False, "active": True, "source": "test", "as_of_date": "2026-12-07", "fetched_at": "2026-12-07T09:00:00+00:00"},
+                {"symbol": "DISTRESSED", "name": "Distressed Telecom", "sector": "Telecommunication", "is_financial": False, "active": True, "source": "test", "as_of_date": "2026-12-07", "fetched_at": "2026-12-07T09:00:00+00:00"},
+                {"symbol": "CLEANCO", "name": "Clean Compounder", "sector": "Capital Goods", "is_financial": False, "active": True, "source": "test", "as_of_date": "2026-12-07", "fetched_at": "2026-12-07T09:00:00+00:00"},
             ]
             db.upsert_universe(uni)
             b1 = _synth_bars("BIGPX", price=20000.0)
             b2 = _synth_bars("PLEDGED", price=1000.0)
+            b3 = _synth_bars("DISTRESSED", price=12.0, volume=5000000.0)
+            b4 = _synth_bars("CLEANCO", price=900.0)
             last_dt = b1[-1]["trade_date"]
-            db.upsert_prices(b1 + b2)
+            db.upsert_prices(b1 + b2 + b3 + b4)
             db.upsert_benchmark_tri("NIFTY_500_TRI", last_dt, 28.16, "test", "2026-12-07T09:00:00+00:00")
-            db.upsert_fundamentals_stage_a({"symbol": "PLEDGED", "as_of_date": last_dt, "earnings_yield_pct": 8.0, "source": "test", "fetched_at": "2026-12-07T09:00:00+00:00"})
+            db.upsert_fundamentals_stage_a({"symbol": "PLEDGED", "as_of_date": last_dt, "roe_pct": 21.0, "debt_to_equity_x": 0.07, "earnings_yield_pct": 8.0, "source": "test", "fetched_at": "2026-12-07T09:00:00+00:00"})
+            db.upsert_fundamentals_stage_a({"symbol": "DISTRESSED", "as_of_date": last_dt, "roe_pct": None, "earnings_yield_pct": 28.35, "source": "test", "fetched_at": "2026-12-07T09:00:00+00:00"})
+            db.upsert_fundamentals_stage_a({"symbol": "CLEANCO", "as_of_date": last_dt, "roe_pct": 24.0, "debt_to_equity_x": 0.10, "earnings_yield_pct": 7.5, "source": "test", "fetched_at": "2026-12-07T09:00:00+00:00"})
             # Add passing 5Y Stage B quant metrics for PLEDGED so it reaches Gate 2b!
             db.upsert_fundamentals_stage_b([
                 {
@@ -160,28 +168,27 @@ def test_pipeline_wires_shareholding_pledge_veto_and_emits_gate_funnel():
             assert by_sym["BIGPX"]["final_status"] == "NOT_SIZEABLE"
             assert by_sym["PLEDGED"]["final_status"] == "VETO_PLEDGE"
             assert by_sym["PLEDGED"]["failed_gate"] == "GATE_2B_PLEDGE"
-            # Gate 1 pre-filter excludes BIGPX (> Rs 12,000) from Gate 3 shortlist
+            # Gate 3 shortlist excludes BIGPX (NOT_SIZEABLE), PLEDGED (VETO_PLEDGE), and DISTRESSED (missing ROE)
             shortlist_syms = [s["symbol"] for s in out["shortlist"]]
-            assert "BIGPX" not in shortlist_syms
-            assert "PLEDGED" in shortlist_syms
+            assert shortlist_syms == ["CLEANCO"]
             # Check explicit gate_funnel in snapshot JSON
             snap_data = yaml.safe_load(Path(out["snapshot"]["snapshot_path"]).read_text(encoding="utf-8"))
             funnel = snap_data["outputs"]["gate_funnel"]
-            assert funnel["universe_total"] == 2
-            assert funnel["gate1_sizeable_liquid_count"] == 1
+            assert funnel["universe_total"] == 4
+            assert funnel["gate1_sizeable_liquid_count"] == 3
+            assert funnel["gate3_eligible_pool_count"] == 1
             assert funnel["by_final_status"]["NOT_SIZEABLE"] == 1
             assert funnel["by_final_status"]["VETO_PLEDGE"] == 1
 
 
-def test_rank_gate3_shortlist_handles_missing_financial_roe():
-    from value_system.gates import rank_gate3_shortlist
-
+def test_rank_gate3_shortlist_handles_missing_financial_roe_and_caps_ey_spikes():
     cfg = load_system_config(ROOT / "config")
     pool = [
         {"symbol": "FIN_NONE", "sector": "Financial Services", "is_financial": True, "roe_5y_median_pct": None, "roce_5y_median_pct": None, "earnings_yield_pct": None},
-        {"symbol": "NONFIN_ROE_ONLY", "sector": "Capital Goods", "is_financial": False, "roe_5y_median_pct": 22.0, "roce_5y_median_pct": None, "earnings_yield_pct": 6.5},
+        {"symbol": "CYCLICAL_SPIKE", "sector": "Oil Gas & Consumable Fuels", "is_financial": False, "roe_5y_median_pct": 16.0, "roce_5y_median_pct": 16.0, "earnings_yield_pct": 30.0},
+        {"symbol": "COMPOUNDER", "sector": "Capital Goods", "is_financial": False, "roe_5y_median_pct": 32.0, "roce_5y_median_pct": 32.0, "earnings_yield_pct": 11.0},
     ]
-    ranked = rank_gate3_shortlist(pool, gsec_10y_pct=7.3, sector_scores={"Default": 3.0}, thresholds=cfg.thresholds)
-    assert len(ranked) == 2
-    assert ranked[0]["symbol"] == "NONFIN_ROE_ONLY"
-    assert ranked[1]["symbol"] == "FIN_NONE"
+    ranked = rank_gate3_shortlist(pool, gsec_10y_pct=7.3, sector_scores=cfg.sectors["scores"], thresholds=cfg.thresholds)
+    assert len(ranked) == 3
+    assert ranked[0]["symbol"] == "COMPOUNDER"
+    assert ranked[-1]["symbol"] == "FIN_NONE"

@@ -299,7 +299,11 @@ def rank_gate3_shortlist(
     sector_scores: Dict[str, float],
     thresholds: Dict[str, Any],
 ) -> List[Dict[str, Any]]:
-    """Rank passing Stage A stocks by quality + (earnings_yield - 10Y G-Sec) + sector score."""
+    """Rank passing Stage A stocks on a normalized 0-5 composite (50% quality, 35% EY-GSec, 15% sector).
+
+    Quality (ROCE/ROE) is capped at 40% and EY-GSec spread is capped to [-5%, +8%] so
+    distressed accounting anomalies or cyclical refiner spikes cannot crowd out compounders.
+    """
     max_n = int(thresholds["gate3_shortlist"]["shortlist_max"])
     scored: List[Dict[str, Any]] = []
     for c in candidates:
@@ -314,8 +318,13 @@ def rank_gate3_shortlist(
         ey_spread = ey - float(gsec_10y_pct)
         sec = str(c.get("sector") or "Default")
         sec_score = float(sector_scores.get(sec, sector_scores.get("Default", 3.0)))
-        # Deterministic composite: normalized quality + EY spread + mild sector tilt
-        composite = round(0.50 * (q_metric / 10.0) + 0.35 * ey_spread + 0.15 * sec_score, 4)
+
+        # Normalized 0.0-5.0 components with anti-distortion caps
+        q_norm = min(max(q_metric, 0.0), 40.0) / 8.0
+        ey_capped = min(max(ey_spread, -5.0), 8.0)
+        ey_norm = (ey_capped + 5.0) * (5.0 / 13.0)
+        composite = round(0.50 * q_norm + 0.35 * ey_norm + 0.15 * sec_score, 4)
+
         item = dict(c)
         item["ey_minus_gsec_pct"] = round(ey_spread, 2)
         item["sector_score"] = sec_score
