@@ -1,0 +1,132 @@
+name: Market-Analysis Automation
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  schedule:
+    - cron: "30 11 * * 6"   # Weekly: Saturday 17:00 IST (ahead of Sun 10:00 IST Gemini Watchdog)
+    - cron: "30 12 2 * *"   # Monthly: 2nd of every month 18:00 IST (ahead of Day-3 09:00 IST Gemini Review)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Pipeline run mode"
+        type: choice
+        required: true
+        default: "both"
+        options:
+          - both
+          - weekly
+          - monthly
+
+permissions:
+  contents: write
+
+jobs:
+  ci-guard-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rule 7 Privacy Guard (no holdings/trades/secrets in public repo)
+        run: |
+          if find . -maxdepth 4 \( -iname "*holdings*" -o -iname "*trades*" -o -iname ".env" -o -iname "*.secret" \) -not -path "./.git/*" | grep -q .; then
+            echo "ERROR: Private holdings, trades, or secret file detected in public repository!"
+            exit 1
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -v
+
+  weekly-refresh:
+    needs: [ci-guard-and-tests]
+    if: >-
+      github.event.schedule == '30 11 * * 6' ||
+      (github.event_name == 'workflow_dispatch' && (inputs.mode == 'weekly' || inputs.mode == 'both'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Auto-refresh RBI macro inputs
+        run: python scripts/update_macro.py
+      - name: Fetch EOD data and evaluate Gate 0 freshness
+        id: fetch
+        continue-on-error: true
+        run: python scripts/fetch_data.py
+      - name: Commit refreshed data or BLOCKED status
+        run: |
+          git config user.name "data-bot"
+          git config user.email "data-bot@users.noreply.github.com"
+          git add data/latest.json data/last_run_status.json data/history config/macro.yaml
+          if ! git diff --staged --quiet; then
+            git commit -m "data refresh $(date -u +%F) (${{ steps.fetch.outcome }})"
+            git pull --rebase origin main
+            git push
+          fi
+      - name: Bridge weekly JSON to Gmail for Sunday Gemini Watchdog
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          SMTP_TO: ${{ secrets.SMTP_TO }}
+        run: python scripts/send_digest_email.py --kind weekly
+      - name: Fail job if Gate 0 blocked refresh
+        if: steps.fetch.outcome != 'success'
+        run: |
+          echo "Gate 0 blocked or fetch_data.py failed."
+          exit 1
+
+  monthly-pipeline:
+    needs: [ci-guard-and-tests, weekly-refresh]
+    if: >-
+      always() &&
+      needs.ci-guard-and-tests.result == 'success' &&
+      (
+        github.event.schedule == '30 12 2 * *' ||
+        (github.event_name == 'workflow_dispatch' && (inputs.mode == 'monthly' || inputs.mode == 'both'))
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Auto-refresh RBI macro inputs
+        run: python scripts/update_macro.py
+      - name: Initialize runner SQLite DB and ingest batched Stage A + AMFI TRI + Auto Financials
+        run: |
+          python scripts/init_db.py
+          python scripts/ingest_stage_a.py --auto-financials --max-auto-financials 20
+      - name: Run deterministic Gates 0-9 pipeline and write immutable snapshot
+        id: pipe
+        continue-on-error: true
+        run: python scripts/run_pipeline.py --mode monthly
+      - name: Commit immutable run snapshot and macro update
+        run: |
+          git config user.name "data-bot"
+          git config user.email "data-bot@users.noreply.github.com"
+          git add data/snapshots config/macro.yaml
+          if ! git diff --staged --quiet; then
+            git commit -m "monthly pipeline snapshot $(date -u +%F) (${{ steps.pipe.outcome }})"
+            git pull --rebase origin main
+            git push
+          fi
+      - name: Bridge monthly snapshot JSON to Gmail for Day-3 Gemini Review
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          SMTP_TO: ${{ secrets.SMTP_TO }}
+        run: python scripts/send_digest_email.py --kind monthly
+      - name: Fail job if Gate 0 blocked pipeline
+        if: steps.pipe.outcome != 'success'
+        run: |
+          echo "Monthly pipeline blocked by Gate 0 freshness check."
+          exit 1
