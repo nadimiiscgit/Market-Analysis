@@ -84,7 +84,7 @@ def run_monthly_or_weekly_pipeline(
     gsec_10y_dec = gsec_10y_pct / 100.0
     sector_scores = cfg.sectors.get("scores") or {"Default": 3.0}
 
-    llm_map = llm_judgments_by_symbol or {}
+    llm_map = llm_judgments_by_symbol if llm_judgments_by_symbol is not None else db.get_verified_llm_judgments()
     consensus_map = consensus_targets_by_symbol or {}
 
     decisions: List[Dict[str, Any]] = []

@@ -592,3 +592,23 @@ class MarketDB:
             (symbol, int(limit)),
         ).fetchall()
         return [dict(r) for r in rows]
+
+    def get_verified_llm_judgments(self) -> Dict[str, Dict[str, Any]]:
+        """Load latest VERIFIED/REVIEW LLM/agent judgments per (symbol, module)."""
+        rows = self.conn.execute(
+            """
+            SELECT symbol, module, combined_json, status, quote_match_rate
+            FROM llm_judgments
+            WHERE status IN ('VERIFIED', 'REVIEW')
+            ORDER BY created_at ASC
+            """
+        ).fetchall()
+        out: Dict[str, Dict[str, Any]] = {}
+        for r in rows:
+            sym = r["symbol"]
+            mod = r["module"]
+            payload = json.loads(r["combined_json"])
+            payload["verification_status"] = r["status"]
+            payload["quote_match_rate"] = r["quote_match_rate"]
+            out.setdefault(sym, {})[mod] = payload
+        return out

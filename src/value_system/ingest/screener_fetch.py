@@ -206,30 +206,55 @@ def fetch_screener_consolidated_csv(
     max_years: int = 10,
 ) -> Tuple[Optional[Path], int, Optional[str]]:
     """Fetch Screener consolidated page + cash schedule and write `<SYMBOL>.csv`."""
+    from urllib.parse import quote
+
     sym = symbol.strip().upper()
+    qsym = quote(sym, safe="")
     sess = session or requests.Session()
-    url = SCREENER_BASE.format(symbol=sym)
+    urls = [
+        SCREENER_BASE.format(symbol=qsym),
+        f"https://www.screener.in/company/{qsym}/",
+    ]
     try:
-        r = sess.get(url, headers=HEADERS, timeout=20)
-        if r.status_code != 200:
-            return None, 0, f"HTTP {r.status_code} from {url}"
-        company_id, _ = parse_screener_consolidated_html(r.text, max_years=max_years)
+        html_text = ""
+        company_id = None
+        rows: List[Dict[str, Any]] = []
+        used_consolidated = True
+        last_err = ""
+        for idx, url in enumerate(urls):
+            r = sess.get(url, headers=HEADERS, timeout=20)
+            if r.status_code != 200:
+                last_err = f"HTTP {r.status_code} from {url}"
+                continue
+            cid, parsed = parse_screener_consolidated_html(r.text, max_years=max_years)
+            if parsed:
+                html_text = r.text
+                company_id = cid
+                rows = parsed
+                used_consolidated = (idx == 0)
+                break
+            last_err = f"No annual rows parsed from {url}"
+
+        if not rows:
+            return None, 0, last_err or f"No consolidated annual rows parsed for {sym}"
+
         cash_map: Dict[str, Any] = {}
         if company_id:
             try:
-                sr = sess.get(SCREENER_SCHEDULES.format(company_id=company_id), headers=HEADERS, timeout=15)
+                sched_url = SCREENER_SCHEDULES.format(company_id=company_id)
+                if not used_consolidated:
+                    sched_url = sched_url.replace("&consolidated=", "")
+                sr = sess.get(sched_url, headers=HEADERS, timeout=15)
                 if sr.status_code == 200:
                     sdata = sr.json()
                     cash_map = sdata.get("Cash Equivalents") or sdata.get("Cash & Bank") or {}
             except Exception:
                 pass
 
-        _, rows = parse_screener_consolidated_html(r.text, cash_equivalents_by_col=cash_map, max_years=max_years)
-        if not rows:
-            return None, 0, f"No consolidated annual rows parsed for {sym}"
-
+        _, rows = parse_screener_consolidated_html(html_text, cash_equivalents_by_col=cash_map, max_years=max_years)
         out_dir.mkdir(parents=True, exist_ok=True)
-        out_path = out_dir / f"{sym}.csv"
+        safe_sym = re.sub(r"[^A-Z0-9_-]", "", sym)
+        out_path = out_dir / f"{safe_sym}.csv"
         with out_path.open("w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
             writer.writeheader()
