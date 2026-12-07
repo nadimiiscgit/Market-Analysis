@@ -173,6 +173,35 @@ CREATE TABLE IF NOT EXISTS decision_log (
     created_at TEXT NOT NULL,
     PRIMARY KEY (run_id, symbol)
 );
+
+-- 9. Shareholding & Promoter Pledge filings (NSE/BSE primary or CSV import)
+CREATE TABLE IF NOT EXISTS shareholding_pledge (
+    symbol TEXT NOT NULL,
+    as_of_date TEXT NOT NULL,
+    promoter_holding_pct REAL,
+    promoter_pledge_pct REAL,
+    fii_pct REAL,
+    dii_pct REAL,
+    public_pct REAL,
+    source TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (symbol, as_of_date)
+);
+
+-- 10. Corporate Filings & Reg 30 Announcements + Downloaded PDF manifest
+CREATE TABLE IF NOT EXISTS corporate_filings (
+    symbol TEXT NOT NULL,
+    filing_date TEXT NOT NULL,
+    category TEXT NOT NULL,
+    headline TEXT NOT NULL,
+    attachment_url TEXT,
+    local_path TEXT,
+    sha256 TEXT,
+    red_flag INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (symbol, filing_date, category, headline)
+);
 """
 
 CORE_TABLES = (
@@ -185,6 +214,8 @@ CORE_TABLES = (
     "valuations",
     "run_snapshots",
     "decision_log",
+    "shareholding_pledge",
+    "corporate_filings",
 )
 
 
@@ -484,5 +515,80 @@ class MarketDB:
             ORDER BY fiscal_year ASC
             """,
             (symbol,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def upsert_shareholding(self, rows: Iterable[Dict[str, Any]]) -> int:
+        sql = """
+        INSERT INTO shareholding_pledge (
+            symbol, as_of_date, promoter_holding_pct, promoter_pledge_pct,
+            fii_pct, dii_pct, public_pct, source, fetched_at
+        ) VALUES (
+            :symbol, :as_of_date, :promoter_holding_pct, :promoter_pledge_pct,
+            :fii_pct, :dii_pct, :public_pct, :source, :fetched_at
+        )
+        ON CONFLICT(symbol, as_of_date) DO UPDATE SET
+            promoter_holding_pct=excluded.promoter_holding_pct,
+            promoter_pledge_pct=excluded.promoter_pledge_pct,
+            fii_pct=excluded.fii_pct,
+            dii_pct=excluded.dii_pct,
+            public_pct=excluded.public_pct,
+            source=excluded.source,
+            fetched_at=excluded.fetched_at
+        """
+        count = 0
+        for row in rows:
+            defaults = {
+                "promoter_holding_pct": None, "promoter_pledge_pct": None,
+                "fii_pct": None, "dii_pct": None, "public_pct": None,
+            }
+            defaults.update(row)
+            self.conn.execute(sql, defaults)
+            count += 1
+        self.conn.commit()
+        return count
+
+    def get_latest_shareholding(self, symbol: str) -> Optional[Dict[str, Any]]:
+        row = self.conn.execute(
+            "SELECT * FROM shareholding_pledge WHERE symbol = ? ORDER BY as_of_date DESC LIMIT 1",
+            (symbol,),
+        ).fetchone()
+        return dict(row) if row else None
+
+    def upsert_corporate_filings(self, rows: Iterable[Dict[str, Any]]) -> int:
+        sql = """
+        INSERT INTO corporate_filings (
+            symbol, filing_date, category, headline, attachment_url,
+            local_path, sha256, red_flag, source, fetched_at
+        ) VALUES (
+            :symbol, :filing_date, :category, :headline, :attachment_url,
+            :local_path, :sha256, :red_flag, :source, :fetched_at
+        )
+        ON CONFLICT(symbol, filing_date, category, headline) DO UPDATE SET
+            attachment_url=COALESCE(excluded.attachment_url, corporate_filings.attachment_url),
+            local_path=COALESCE(excluded.local_path, corporate_filings.local_path),
+            sha256=COALESCE(excluded.sha256, corporate_filings.sha256),
+            red_flag=excluded.red_flag,
+            source=excluded.source,
+            fetched_at=excluded.fetched_at
+        """
+        count = 0
+        for row in rows:
+            defaults = {"attachment_url": None, "local_path": None, "sha256": None, "red_flag": 0}
+            defaults.update(row)
+            self.conn.execute(sql, defaults)
+            count += 1
+        self.conn.commit()
+        return count
+
+    def get_corporate_filings(self, symbol: str, limit: int = 20) -> List[Dict[str, Any]]:
+        rows = self.conn.execute(
+            """
+            SELECT * FROM corporate_filings
+            WHERE symbol = ?
+            ORDER BY filing_date DESC
+            LIMIT ?
+            """,
+            (symbol, int(limit)),
         ).fetchall()
         return [dict(r) for r in rows]

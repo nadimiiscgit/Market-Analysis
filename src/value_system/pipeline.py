@@ -116,11 +116,23 @@ def run_monthly_or_weekly_pipeline(
             "gnpa_pct": stage_b_summary.get("gnpa_pct"),
             "nnpa_pct": stage_b_summary.get("nnpa_pct"),
         }
+        sh_row = db.get_latest_shareholding(sym)
         pledge = stage_b_summary.get("promoter_pledge_pct")
+        if pledge is None and sh_row is not None:
+            pledge = sh_row.get("promoter_pledge_pct")
         if pledge is None:
             pledge = stage_a.get("promoter_pledge_pct")
 
-        if tech.get("close") is not None:
+        g1_cfg = cfg.thresholds["gate1_liquidity_size"]
+        g1_cmp = tech.get("close")
+        g1_adtv = tech.get("avg_traded_value_20d_cr")
+        passes_g1_for_shortlist = (
+            g1_cmp is not None
+            and g1_adtv is not None
+            and float(g1_cmp) <= float(g1_cfg["max_share_price_inr"])
+            and float(g1_adtv) >= float(g1_cfg["min_adtv_20d_cr"])
+        )
+        if passes_g1_for_shortlist:
             stage_a_pool.append({
                 "symbol": sym,
                 "sector": sector,
@@ -237,6 +249,25 @@ def run_monthly_or_weekly_pipeline(
 
     shortlist = rank_gate3_shortlist(stage_a_pool, gsec_10y_pct, sector_scores, cfg.thresholds)
 
+    # Build explicit Gate 0-9 funnel summary across the full evaluated universe
+    status_counts: Dict[str, int] = {}
+    failed_gate_counts: Dict[str, int] = {}
+    for d in decisions:
+        st = d["final_status"]
+        status_counts[st] = status_counts.get(st, 0) + 1
+        fg = d.get("failed_gate") or "NONE"
+        failed_gate_counts[fg] = failed_gate_counts.get(fg, 0) + 1
+
+    gate_funnel = {
+        "universe_total": len(universe),
+        "gate0_status": gate0.status,
+        "gate1_sizeable_liquid_count": len(stage_a_pool),
+        "gate3_shortlist_count": sum(1 for s in shortlist if s.get("shortlisted")),
+        "qualified_buy_candidates": len(qualified_candidates),
+        "by_final_status": dict(sorted(status_counts.items())),
+        "by_failed_gate": dict(sorted(failed_gate_counts.items())),
+    }
+
     total_cap = float(cfg.thresholds["gate1_liquidity_size"]["capital_inr"])
     cash_avail = total_cap if cash_available_inr is None else float(cash_available_inr)
     portfolio_plan = build_portfolio_plan(
@@ -258,6 +289,7 @@ def run_monthly_or_weekly_pipeline(
     }
     outputs_payload = {
         "gate0": gate0.to_dict(),
+        "gate_funnel": gate_funnel,
         "shortlist": shortlist,
         "decisions": decisions,
         "qualified_candidates": qualified_candidates,

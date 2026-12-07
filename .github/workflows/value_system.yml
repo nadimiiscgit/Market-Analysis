@@ -103,10 +103,10 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Auto-refresh RBI macro inputs
         run: python scripts/update_macro.py
-      - name: Initialize runner SQLite DB and ingest batched Stage A + AMFI TRI + Auto Financials
+      - name: Initialize runner SQLite DB and ingest batched Stage A + AMFI TRI + Auto Financials + Shareholding
         run: |
           python scripts/init_db.py
-          python scripts/ingest_stage_a.py --auto-financials --max-auto-financials 20
+          python scripts/ingest_stage_a.py --auto-financials --max-auto-financials 20 --fetch-shareholding
       - name: Run deterministic Gates 0-9 pipeline and write immutable snapshot
         id: pipe
         continue-on-error: true

@@ -60,15 +60,23 @@ def build_monthly_body(snap: Dict[str, Any]) -> str:
     shortlist = outputs.get("shortlist") or []
     decisions = outputs.get("decisions") or []
     qualified = outputs.get("qualified_candidates") or []
+    funnel = outputs.get("gate_funnel") or {}
 
     lines = [
         f"Market-Analysis Monthly Value Pipeline Snapshot ({snap.get('run_id')})",
         f"As Of: {snap.get('as_of_date')} | Gate 0: {snap.get('gate0_status')} | Mode: {snap.get('execution_mode')}",
         f"Code Commit: {str(snap.get('code_commit', 'UNKNOWN'))[:10]} | Portfolio Action: {plan.get('action')}",
         f"Qualified Candidates: {len(qualified)} | Universe Evaluated: {len(decisions)}",
-        "",
-        "Top Shortlist (Gate 3):",
     ]
+    if funnel:
+        lines.append(
+            f"Gate Funnel: Universe={funnel.get('universe_total')} -> Gate1_Pass={funnel.get('gate1_sizeable_liquid_count')} "
+            f"-> Gate3_Shortlist={funnel.get('gate3_shortlist_count')} -> Qualified={funnel.get('qualified_buy_candidates')}"
+        )
+        lines.append(f"By Status: {funnel.get('by_final_status')}")
+        lines.append(f"By Failed Gate: {funnel.get('by_failed_gate')}")
+
+    lines.extend(["", "Top Shortlist (Gate 3):"])
     for item in shortlist[:15]:
         lines.append(
             f"- #{item.get('gate3_rank')} {item.get('symbol')} ({item.get('sector')}): "
@@ -76,7 +84,7 @@ def build_monthly_body(snap: Dict[str, Any]) -> str:
         )
 
     lines.append("")
-    lines.append("Gate Decisions:")
+    lines.append("Gate Decisions (first 30):")
     for d in decisions[:30]:
         lines.append(
             f"- {d.get('symbol')}: {d.get('final_status')} "
