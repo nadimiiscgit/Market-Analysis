@@ -1,0 +1,94 @@
+# Indian Equity Value System: Execution Architecture v2 — Thresholds
+# Starting calibration values. Code reads all thresholds from here; never hardcode in logic.
+version: "2.0"
+
+freshness:
+  max_price_trading_days: 1
+  min_universe_fresh_ratio: 0.95
+  max_tri_calendar_days: 2
+  max_macro_calendar_days: 35
+  max_quarterly_calendar_days: 110
+
+gate1_liquidity_size:
+  min_adtv_20d_cr: 2.0
+  capital_inr: 100000
+  max_stock_weight: 0.12
+  max_share_price_inr: 12000
+
+gate2_non_financial:
+  min_roce_5y_median_pct: 15.0
+  max_debt_to_equity: 0.50
+  min_sales_cagr_5y_pct: 8.0
+  min_ocf_to_pat_5y: 0.75
+
+gate2_financial:
+  min_roe_5y_median_pct: 14.0
+  max_gnpa_pct: 3.0
+  max_nnpa_pct: 1.0
+  min_car_pct: 12.0
+
+gate2b_pledge:
+  pass_max_pct: 5.0
+  flag_max_pct: 10.0
+  veto_above_pct: 10.0
+
+gate3_shortlist:
+  stage_a_survivors_target: 40
+  shortlist_min: 10
+  shortlist_max: 15
+
+gate4_governance:
+  min_score: 3.0
+  auditor_resignation_lookback_years: 3
+
+gate5_business_quality:
+  min_moat_score: 3.0
+  min_concall_credibility: 2.5
+  min_concall_quarters: 4
+
+gate6_valuation:
+  min_margin_of_safety: 0.25
+  wacc_shock_bps: 100
+  growth_haircut: 0.20
+  max_terminal_growth: 0.05
+  min_cost_of_equity: 0.12
+  equity_risk_premium: 0.055
+  pe_dcf_divergence_flag: 0.40
+  stage1_years: 5
+  stage2_years: 5
+  stage_b_cross_check_tolerance: 0.03
+  default_tax_rate: 0.2517
+  default_cost_of_debt: 0.085
+
+gate7_bear_veto:
+  min_bear_fv_to_cmp: 0.55
+  veto_severity: "EXISTENTIAL"
+  min_exit_triggers: 2
+
+gate8_expert_crosscheck:
+  consensus_gap_flag: 0.25
+
+gate9_portfolio_entry_exit:
+  min_positions: 8
+  max_positions: 10
+  max_position_weight: 0.12
+  max_sector_weight: 0.30
+  entry_max_fv_ratio: 0.75
+  entry_min_rsi14: 35.0
+  entry_min_20d_return_pct: -12.0
+  entry_min_52w_low_multiple: 1.05
+  tranches_min: 2
+  tranches_max: 3
+  min_tranche_gap_days: 7
+  recheck_drop_from_cost_pct: 15.0
+  recheck_drop_from_peak_pct: 20.0
+  trim_half_fv_ratio: 1.00
+  full_exit_fv_ratio: 1.15
+  replacement_min_mos_gain_pp: 15.0
+
+llm_discipline:
+  temperature: 0.0
+  min_pdf_chars_per_page: 500
+  max_unmatched_quote_ratio: 0.20
+  dual_run_review_diff: 1.0
+  chunk_target_tokens: 30000

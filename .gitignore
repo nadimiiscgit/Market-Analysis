@@ -1,0 +1,42 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Secrets & environment variables (NEVER commit)
+.env
+.env.*
+*.secret
+*.pem
+*.key
+
+# Private portfolio holdings, trades & personal ledgers (Rule 7: NEVER in public repo)
+private/
+*holdings*.json
+*holdings*.csv
+*holdings*.xlsx
+*trades*.json
+*trades*.csv
+*trades*.xlsx
+*realized_ledger*
+
+# Local SQLite database & heavy raw documents (Stage B PDFs/Excels stay local)
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+data/*.sqlite*
+inputs/docs/**/*.pdf
+inputs/screener/*.xlsx
+inputs/screener/*.xls
+
+# OS artifacts
+.DS_Store
+Thumbs.db

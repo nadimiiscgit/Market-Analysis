@@ -1,4 +1,5 @@
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -23,7 +24,6 @@ def wilder_rsi_loop(prices, n=14):
     """Independent loop version of Wilder smoothing (same seed as the pandas code)."""
     gains = [0.0] + [max(prices[i] - prices[i - 1], 0) for i in range(1, len(prices))]
     losses = [0.0] + [max(prices[i - 1] - prices[i], 0) for i in range(1, len(prices))]
-    # pandas ewm(adjust=False) seeds with the first value; first diff is NaN so seed = first real diff
     avg_g, avg_l = gains[1], losses[1]
     for i in range(2, len(prices)):
         avg_g = avg_g * (1 - 1 / n) + gains[i] / n
@@ -38,11 +38,13 @@ def test_rsi_matches_independent_loop():
     assert got == pytest.approx(wilder_rsi_loop(prices), abs=1e-6)
 
 
-def test_rsi_extremes():
+def test_rsi_extremes_and_flat_zero_guard():
     up = pd.Series(range(1, 40), dtype=float)
     down = pd.Series(range(40, 1, -1), dtype=float)
+    flat = pd.Series([100.0] * 40, dtype=float)
     assert fd.rsi(up).iloc[-1] == pytest.approx(100.0)
     assert fd.rsi(down).iloc[-1] == pytest.approx(0.0, abs=1e-9)
+    assert fd.rsi(flat).iloc[-1] == pytest.approx(50.0)
 
 
 def test_atr_constant_range():
@@ -51,15 +53,15 @@ def test_atr_constant_range():
     assert fd.atr(df).iloc[-1] == pytest.approx(4.0)
 
 
-def test_mfi_hand_calculated():
-    # n=3. typical price == close here. Rows 1..3 vs previous:
-    # tp: 10, 11, 10.5, 12   volume all 100
+def test_mfi_hand_calculated_and_flat_guard():
     df = ohlcv([10, 11, 10.5, 12], vol=[100, 100, 100, 100])
-    # last 3 moves: up (11), down (10.5), up (12)
     pos = 11 * 100 + 12 * 100
     neg = 10.5 * 100
     expected = 100 - 100 / (1 + pos / neg)
     assert fd.mfi(df, n=3).iloc[-1] == pytest.approx(expected)
+
+    flat_df = ohlcv([100.0] * 20, vol=[0.0] * 20)
+    assert fd.mfi(flat_df, n=14).iloc[-1] == pytest.approx(50.0)
 
 
 def test_unit_conversions():
@@ -69,24 +71,35 @@ def test_unit_conversions():
     assert fd.roe_pct(None) is None
 
 
-def test_price_status_boundary():
-    assert fd.price_status(2) == "OK"
-    assert fd.price_status(fd.MAX_STALE_DAYS) == "OK"
-    assert fd.price_status(fd.MAX_STALE_DAYS + 1) == "STALE"
+def test_trading_day_freshness_weekend_vs_midweek():
+    # Sunday Dec 6, 2026 10:00 UTC -> latest NSE trading day is Friday Dec 4, 2026 (0 trading days stale)
+    ref_sun = datetime(2026, 12, 6, 10, 0, tzinfo=timezone.utc)
+    st, td = fd.price_status_trading_days("2026-12-04", holidays=[], reference_dt_utc=ref_sun)
+    assert st == "OK" and td == 0
+
+    # Thursday Dec 10, 2026 12:00 UTC (17:30 IST after close) -> Monday Dec 7 is 3 trading days stale => STALE
+    ref_thu = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+    st2, td2 = fd.price_status_trading_days("2026-12-07", holidays=[], reference_dt_utc=ref_thu)
+    assert st2 == "STALE" and td2 == 3
 
 
 def mk(status, n):
     return [{"symbol": f"S{i}", "status": status} for i in range(n)]
 
 
+def test_empty_watchlist_blocks():
+    blocked, bad = fd.evaluate_run([])
+    assert blocked and bad == ["EMPTY_WATCHLIST"]
+
+
 def test_freshness_gate_blocks_over_5_percent():
-    stocks = mk("OK", 94) + mk("STALE", 6)   # 6% bad
+    stocks = mk("OK", 94) + mk("STALE", 6)
     blocked, bad = fd.evaluate_run(stocks)
     assert blocked and len(bad) == 6
 
 
 def test_freshness_gate_allows_5_percent_or_less():
-    stocks = mk("OK", 95) + mk("FAILED", 5)  # exactly 5%
+    stocks = mk("OK", 95) + mk("FAILED", 5)
     blocked, _ = fd.evaluate_run(stocks)
     assert not blocked
 

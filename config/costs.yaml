@@ -1,0 +1,21 @@
+# Indian Equity Delivery Transaction Costs & Capital Gains Tax Rates
+# Verify against current SEBI / NSE / Finance Act schedules before real-money deployment.
+as_of_date: "2026-12-06"
+source: "Standard NSE equity delivery charges + India Union Budget capital gains schedule (verify current rates)"
+
+transaction_costs:
+  brokerage_pct: 0.0000          # Zero-brokerage discount broker delivery default (e.g., Zerodha)
+  brokerage_flat_inr: 0.0
+  stt_buy_pct: 0.0010            # 0.1% Securities Transaction Tax on delivery buy
+  stt_sell_pct: 0.0010           # 0.1% Securities Transaction Tax on delivery sell
+  exchange_txn_pct: 0.0000297    # NSE equity delivery transaction charge (~0.00297%)
+  sebi_turnover_pct: 0.000001    # ₹10 per crore (0.0001%)
+  stamp_duty_buy_pct: 0.00015    # 0.015% buy-side only
+  gst_on_services_pct: 0.18      # 18% GST on brokerage + exchange txn + SEBI charges
+  dp_charge_sell_inr: 15.93      # CDSL/NSDL depository charge per sell scrip (incl. GST)
+
+taxes:
+  stcg_rate: 0.20                # 20% short-term capital gains (<= 365 days)
+  ltcg_rate: 0.125               # 12.5% long-term capital gains (> 365 days)
+  ltcg_annual_exemption_inr: 125000
+  ltcg_holding_days: 365

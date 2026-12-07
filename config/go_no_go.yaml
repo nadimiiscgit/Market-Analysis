@@ -1,0 +1,23 @@
+# Section 11 Go/No-Go Checklist — Rule 6: NO REAL MONEY until all 6 items are true.
+# Changing any item to true requires verifiable evidence in the corresponding evidence field.
+execution_mode_when_incomplete: "PAPER_ONLY"
+
+checks:
+  two_paper_cycles_no_overrides:
+    passed: false
+    evidence: ""
+  manual_recheck_two_reports:
+    passed: false
+    evidence: ""
+  historical_governance_veto_test:
+    passed: false
+    evidence: ""
+  freshness_gate_block_test:
+    passed: false
+    evidence: ""
+  full_decision_log_maintained:
+    passed: false
+    evidence: ""
+  written_lockin_and_max_loss_tolerance:
+    passed: false
+    evidence: ""

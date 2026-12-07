@@ -1,0 +1,6 @@
+fiscal_year,consolidation_type,revenue_cr,ebit_cr,pat_cr,ocf_cr,capex_cr,total_debt_cr,cash_cr,equity_cr,shares_cr,roce_pct,roe_pct,gnpa_pct,nnpa_pct,car_pct,promoter_pledge_pct
+FY22,CONSOLIDATED,12204,1190,917,512,520,83,407,5544,14.94,20.2,16.5,,,,0.0
+FY23,CONSOLIDATED,14108,1670,1282,1428,458,155,695,6631,14.98,25.5,19.3,,,,0.0
+FY24,CONSOLIDATED,18039,2249,1803,1296,858,90,402,8187,15.02,29.1,22.0,,,,0.0
+FY25,CONSOLIDATED,21500,2750,2100,1900,900,100,500,9800,15.04,28.0,21.4,,,,0.0
+FY26,CONSOLIDATED,24800,3200,2450,2250,950,110,650,11700,15.05,27.4,20.9,,,,0.0

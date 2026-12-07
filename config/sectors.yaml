@@ -1,0 +1,21 @@
+# Semi-Annual Sector Scoring (Reviewed every April and October)
+# Scale: 1 (structural headwind) to 5 (strong secular tailwind). Neutral = 3.
+as_of_date: "2026-12-06"
+next_review_date: "2027-04-01"
+cadence: "semi-annual"
+
+scores:
+  Capital Goods: 4.0
+  Electrical Equipment: 4.0
+  Financial Services: 3.5
+  Private Banks: 3.5
+  Automobiles: 3.5
+  Pharmaceuticals: 3.5
+  Healthcare: 3.5
+  Information Technology: 3.0
+  Consumer Discretionary: 3.0
+  FMCG: 3.0
+  Chemicals: 2.5
+  Metals: 2.5
+  Oil and Gas: 2.5
+  Default: 3.0

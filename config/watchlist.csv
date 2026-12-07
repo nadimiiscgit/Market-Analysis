@@ -1,5 +1,5 @@
-symbol,name
-POLYCAB,Polycab India
-HEROMOTOCO,Hero MotoCorp
-BAJAJ-AUTO,Bajaj Auto
-ICICIBANK,ICICI Bank
+symbol,name,sector,is_financial
+POLYCAB,Polycab India,Electrical Equipment,false
+HEROMOTOCO,Hero MotoCorp,Automobiles,false
+BAJAJ-AUTO,Bajaj Auto,Automobiles,false
+ICICIBANK,ICICI Bank,Private Banks,true
