@@ -1,7 +1,7 @@
 # Verified Macro Inputs (must be <= 35 calendar days old for Gate 0 freshness)
 # Auto-refreshed from RBI Current Rates via scripts/update_macro.py.
 as_of_date: "2026-12-07"
-fetched_at: "2026-12-07T14:20:47+00:00"
+fetched_at: "2026-12-07T15:17:30+00:00"
 
 rbi_repo_rate_pct: 6.0
 rbi_repo_source: "https://m.rbi.org.in/Scripts/BS_NSDPDisplay.aspx?param=4"
