@@ -43,6 +43,7 @@ jobs:
 
   weekly-refresh:
     needs: [ci-guard-and-tests]
+    environment: market_analysis
     if: >-
       github.event.schedule == '30 11 * * 6' ||
       (github.event_name == 'workflow_dispatch' && (inputs.mode == 'weekly' || inputs.mode == 'both'))
@@ -84,6 +85,7 @@ jobs:
 
   monthly-pipeline:
     needs: [ci-guard-and-tests, weekly-refresh]
+    environment: market_analysis
     if: >-
       always() &&
       needs.ci-guard-and-tests.result == 'success' &&
