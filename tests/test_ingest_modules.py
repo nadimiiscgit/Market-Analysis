@@ -275,3 +275,24 @@ def test_filings_exchange_url_guard_and_pdf_archiver(tmp_path: Path):
     assert entry_html is None
     assert "valid PDF" in (err_html or "")
 
+
+def test_shareholding_xbrl_pledge_xml_parser():
+    from value_system.ingest.shareholding import parse_nse_xbrl_pledge_xml
+
+    xml_zero = (
+        '<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance">'
+        '<WhetherAnySharesHeldByPromotersAreEncumberedUnderPledged>false</WhetherAnySharesHeldByPromotersAreEncumberedUnderPledged>'
+        '<WhetherAnySharesHeldByPromotersAreEncumberedUnderPledgedForPromoterAndPromoterGroup>false</WhetherAnySharesHeldByPromotersAreEncumberedUnderPledgedForPromoterAndPromoterGroup>'
+        '</xbrli:xbrl>'
+    )
+    assert parse_nse_xbrl_pledge_xml(xml_zero) == 0.0
+
+    xml_pledged = (
+        '<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance">'
+        '<WhetherAnySharesHeldByPromotersAreEncumberedUnderPledged>true</WhetherAnySharesHeldByPromotersAreEncumberedUnderPledged>'
+        '<ShareholdingAsAPercentageOfPromoterSharesPledgedOrEncumbered>12.45</ShareholdingAsAPercentageOfPromoterSharesPledgedOrEncumbered>'
+        '</xbrli:xbrl>'
+    )
+    assert parse_nse_xbrl_pledge_xml(xml_pledged) == 12.45
+    assert parse_nse_xbrl_pledge_xml("not xml") is None
+

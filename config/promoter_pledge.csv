@@ -1,0 +1,9 @@
+symbol,as_of_date,promoter_holding_pct,promoter_pledge_pct,public_pct,source
+COALINDIA,2026-09-30,61.13,0.0,38.87,https://www.nseindia.com/api/corporate-share-holdings-master?index=equities&symbol=COALINDIA + XBRL
+GILLETTE,2026-09-30,75.0,0.0,25.0,https://www.nseindia.com/api/corporate-share-holdings-master?index=equities&symbol=GILLETTE + XBRL
+GVT&D,2026-09-30,51.0,0.0,49.0,https://www.nseindia.com/api/corporate-share-holdings-master?index=equities&symbol=GVT&D + XBRL
+IEX,2026-09-30,0.0,0.0,99.73,https://www.nseindia.com/api/corporate-share-holdings-master?index=equities&symbol=IEX
+LICI,2026-09-30,90.0,0.0,10.0,https://www.nseindia.com/api/corporate-share-holdings-master?index=equities&symbol=LICI + XBRL
+NATIONALUM,2026-09-30,51.28,0.0,48.72,https://www.nseindia.com/api/corporate-share-holdings-master?index=equities&symbol=NATIONALUM + XBRL
+NMDC,2026-09-30,60.79,0.0,39.21,https://www.nseindia.com/api/corporate-share-holdings-master?index=equities&symbol=NMDC + XBRL
+OFSS,2026-09-30,72.39,0.0,27.61,https://www.nseindia.com/api/corporate-share-holdings-master?index=equities&symbol=OFSS + XBRL

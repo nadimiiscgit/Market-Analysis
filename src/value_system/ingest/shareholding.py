@@ -142,9 +142,46 @@ def parse_nse_shareholding_json(
         "fii_pct": round(fii_pct, 2) if fii_pct is not None else None,
         "dii_pct": round(dii_pct, 2) if dii_pct is not None else None,
         "public_pct": round(public_pct, 2) if public_pct is not None else None,
+        "xbrl_url": str(latest.get("xbrl") or "").strip() or None,
         "source": source,
         "fetched_at": fetched_at or utc_now_iso(),
     }
+
+
+def parse_nse_xbrl_pledge_xml(xml_text: str) -> Optional[float]:
+    """Extract promoter pledged/encumbered % from official SEBI/NSE SHP XBRL XML.
+
+    Returns 0.0 only when the XBRL explicitly declares `false` for all promoter
+    pledge/encumbrance flags; returns exact % if pledged; returns None if unreadable.
+    """
+    import xml.etree.ElementTree as ET
+
+    if not xml_text or "<" not in xml_text:
+        return None
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return None
+
+    pledge_flags: List[str] = []
+    pct_candidates: List[float] = []
+    for elem in root.iter():
+        tag = elem.tag.split("}")[-1].lower()
+        txt = (elem.text or "").strip().lower()
+        if not txt:
+            continue
+        if "whetheranysharesheldbypromotersareencumbered" in tag:
+            pledge_flags.append(txt)
+        elif ("pledg" in tag or "encumb" in tag) and ("percent" in tag or "asapercentage" in tag):
+            val = _to_float(txt)
+            if val is not None:
+                pct_candidates.append(val)
+
+    if pct_candidates:
+        return round(max(pct_candidates), 2)
+    if pledge_flags and all(f in ("false", "no", "0") for f in pledge_flags):
+        return 0.0
+    return None
 
 
 def fetch_nse_shareholding(
@@ -152,7 +189,7 @@ def fetch_nse_shareholding(
     session: Optional[requests.Session] = None,
     timeout: int = 15,
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
-    """Fetch latest NSE shareholding & promoter pledge for `symbol`.
+    """Fetch latest NSE shareholding & promoter pledge for `symbol` (including XBRL pledge fallback).
 
     Returns `(record, None)` on success or `(None, error_message)` if NSE blocks or fails.
     """
@@ -177,6 +214,17 @@ def fetch_nse_shareholding(
         )
         if rec is None:
             return None, "NSE shareholding payload empty or unparseable"
+        xbrl_url = rec.pop("xbrl_url", None)
+        if rec["promoter_pledge_pct"] is None and xbrl_url and xbrl_url.startswith("https://"):
+            try:
+                rx = sess.get(xbrl_url, timeout=timeout)
+                if rx.status_code == 200:
+                    xbrl_pledge = parse_nse_xbrl_pledge_xml(rx.text)
+                    if xbrl_pledge is not None:
+                        rec["promoter_pledge_pct"] = xbrl_pledge
+                        rec["source"] = f"{rec['source']} + XBRL"
+            except Exception:
+                pass
         return rec, None
     except Exception as exc:
         return None, f"{type(exc).__name__}: {str(exc)[:140]}"
