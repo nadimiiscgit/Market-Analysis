@@ -192,3 +192,81 @@ def test_rank_gate3_shortlist_handles_missing_financial_roe_and_caps_ey_spikes()
     assert len(ranked) == 3
     assert ranked[0]["symbol"] == "COMPOUNDER"
     assert ranked[-1]["symbol"] == "FIN_NONE"
+
+
+def test_record_agent_judgment_verifies_quotes_and_writes_db(monkeypatch):
+    import json
+    import record_agent_judgment
+    from value_system.llm.pdf_extract import ExtractedDocument
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        docs_dir = tmp_path / "inputs" / "docs" / "TESTCO"
+        docs_dir.mkdir(parents=True)
+        pdf_path = docs_dir / "annual_report.pdf"
+        pdf_path.write_bytes(b"%PDF-1.4\n%fake\n")
+
+        db_path = tmp_path / "market.db"
+        json_path = tmp_path / "judgments.json"
+        exact_quote = "Independent directors comprise 60 percent of the board and zero related party loans exist."
+        json_path.write_text(
+            json.dumps({
+                "governance": {
+                    "governance_score": 4.5,
+                    "audit_opinion": "UNQUALIFIED",
+                    "unscheduled_auditor_resignation_3y": False,
+                    "sebi_fraud_or_debarment": False,
+                    "rpt_flags": [],
+                    "quotes": [{"quote": exact_quote, "source_doc": "annual_report.pdf", "page": 1}],
+                }
+            }),
+            encoding="utf-8",
+        )
+
+        monkeypatch.setattr(record_agent_judgment, "ROOT", tmp_path)
+        real_cfg = load_system_config(ROOT / "config")
+        monkeypatch.setattr(record_agent_judgment, "load_system_config", lambda _p: real_cfg)
+        monkeypatch.setattr(
+            record_agent_judgment,
+            "extract_pdf",
+            lambda p, min_chars_per_page=100: ExtractedDocument(
+                path=str(p),
+                sha256="deadbeef",
+                page_count=10,
+                total_chars=len(exact_quote) * 10,
+                chars_per_page=200.0,
+                status="OK",
+                extractor="pymupdf",
+                sections={},
+                full_text=f"Corporate Governance Report\n{exact_quote}\nEnd of section.",
+            ),
+        )
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "record_agent_judgment.py",
+                "--symbol",
+                "TESTCO",
+                "--run-id",
+                "agent_test_001",
+                "--json-file",
+                str(json_path),
+                "--db",
+                str(db_path),
+            ],
+        )
+
+        record_agent_judgment.main()
+
+        with MarketDB(db_path) as db:
+            rows = db.conn.execute(
+                "SELECT symbol, module, model_name, status, quote_match_rate FROM llm_judgments WHERE run_id = ?",
+                ("agent_test_001",),
+            ).fetchall()
+            assert len(rows) == 1
+            assert rows[0]["symbol"] == "TESTCO"
+            assert rows[0]["module"] == "governance"
+            assert rows[0]["model_name"] == "gemini-interactive-agent"
+            assert rows[0]["status"] == "VERIFIED"
+            assert rows[0]["quote_match_rate"] == 1.0
