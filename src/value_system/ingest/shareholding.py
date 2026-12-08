@@ -263,3 +263,100 @@ def load_shareholding_csv(csv_path: Path) -> List[Dict[str, Any]]:
                 "fetched_at": now_iso,
             })
     return records
+
+
+def parse_screener_shareholding_html(
+    html: str,
+    symbol: str,
+    fetched_at: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Fallback shareholding parser from Screener.in #shareholding section."""
+    from bs4 import BeautifulSoup
+    from urllib.parse import quote
+
+    soup = BeautifulSoup(html, "html.parser")
+    sec = soup.find("section", id="shareholding")
+    if not sec:
+        return None
+    tbl = sec.find("table")
+    if not tbl:
+        return None
+    headers = [th.get_text(strip=True) for th in tbl.find_all("th")]
+    if len(headers) < 2:
+        return None
+    latest_col = headers[-1]
+    as_of_date = utc_now_iso()[:10]
+    m = re.match(r"^(Mar|Jun|Sep|Dec)\s+(\d{4})$", latest_col)
+    if m:
+        mon_end = {"Mar": "03-31", "Jun": "06-30", "Sep": "09-30", "Dec": "12-31"}[m.group(1)]
+        as_of_date = f"{m.group(2)}-{mon_end}"
+
+    vals: Dict[str, Optional[float]] = {}
+    tbody = tbl.find("tbody")
+    if tbody:
+        for tr in tbody.find_all("tr"):
+            cells = [td.get_text(strip=True) for td in tr.find_all("td")]
+            if len(cells) >= 2:
+                label = cells[0].rstrip("+").strip().lower()
+                vals[label] = _to_float(cells[-1])
+
+    prom = vals.get("promoters")
+    fii = vals.get("fiis")
+    dii = vals.get("diis")
+    pub = vals.get("public")
+    pledge = None
+    for k, v in vals.items():
+        if "pledg" in k:
+            pledge = v
+            break
+    if pledge is None and prom is not None and prom == 0.0:
+        pledge = 0.0
+
+    sym = symbol.strip().upper()
+    return {
+        "symbol": sym,
+        "as_of_date": as_of_date,
+        "promoter_holding_pct": round(prom, 2) if prom is not None else None,
+        "promoter_pledge_pct": round(pledge, 2) if pledge is not None else None,
+        "fii_pct": round(fii, 2) if fii is not None else None,
+        "dii_pct": round(dii, 2) if dii is not None else None,
+        "public_pct": round(pub, 2) if pub is not None else None,
+        "source": f"https://www.screener.in/company/{quote(sym, safe='')}/#shareholding",
+        "fetched_at": fetched_at or utc_now_iso(),
+    }
+
+
+def fetch_shareholding_multi_source(
+    symbol: str,
+    session: Optional[requests.Session] = None,
+    timeout: int = 15,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """Multi-source shareholding & pledge fetcher: NSE primary -> Screener.in fallback."""
+    from urllib.parse import quote
+
+    rec, err = fetch_nse_shareholding(symbol, session=session, timeout=timeout)
+    if rec is not None and rec.get("promoter_pledge_pct") is not None:
+        return rec, None
+
+    sym = symbol.strip().upper()
+    qsym = quote(sym, safe="")
+    sess = session or requests.Session()
+    for url in (
+        f"https://www.screener.in/company/{qsym}/consolidated/",
+        f"https://www.screener.in/company/{qsym}/",
+    ):
+        try:
+            r = sess.get(url, headers={"User-Agent": DEFAULT_HEADERS["User-Agent"]}, timeout=timeout)
+            if r.status_code == 200:
+                sc_rec = parse_screener_shareholding_html(r.text, sym)
+                if sc_rec is not None:
+                    if rec is None:
+                        rec = sc_rec
+                    elif rec.get("promoter_pledge_pct") is None and sc_rec.get("promoter_pledge_pct") is not None:
+                        rec["promoter_pledge_pct"] = sc_rec["promoter_pledge_pct"]
+                        rec["source"] = f"{rec['source']} + Screener"
+                    if rec.get("promoter_pledge_pct") is not None:
+                        return rec, None
+        except Exception:
+            continue
+    return rec, err or "Promoter pledge unavailable across NSE and Screener"

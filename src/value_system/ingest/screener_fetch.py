@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import csv
 import re
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 from bs4 import BeautifulSoup
+
+from .prices import fetch_yfinance_annual_stage_b
 
 SCREENER_BASE = "https://www.screener.in/company/{symbol}/consolidated/"
 SCREENER_SCHEDULES = (
@@ -222,24 +225,73 @@ def fetch_screener_consolidated_csv(
         used_consolidated = True
         last_err = ""
         for idx, url in enumerate(urls):
-            r = sess.get(url, headers=HEADERS, timeout=20)
-            if r.status_code != 200:
-                last_err = f"HTTP {r.status_code} from {url}"
+            resp = None
+            for attempt in range(3):
+                try:
+                    r = sess.get(url, headers=HEADERS, timeout=20)
+                except requests.RequestException as exc:
+                    last_err = f"{type(exc).__name__}: {str(exc)[:120]}"
+                    resp = None
+                    break
+                if r.status_code == 429:
+                    time.sleep(2.0 * (2 ** attempt))
+                    continue
+                resp = r
+                break
+            if resp is None:
+                if not last_err:
+                    last_err = f"HTTP 429 rate-limited from {url}"
                 continue
-            cid, parsed = parse_screener_consolidated_html(r.text, max_years=max_years)
+            if resp.status_code != 200:
+                last_err = f"HTTP {resp.status_code} from {url}"
+                continue
+            cid, parsed = parse_screener_consolidated_html(resp.text, max_years=max_years)
             if parsed:
-                html_text = r.text
+                html_text = resp.text
                 company_id = cid
                 rows = parsed
                 used_consolidated = (idx == 0)
                 break
             last_err = f"No annual rows parsed from {url}"
 
+        # Multi-source fallback: if Screener failed or returned < 4 annual rows, supplement from yfinance
+        if len(rows) < 4:
+            try:
+                yf_rows = fetch_yfinance_annual_stage_b(sym)
+                if len(yf_rows) > len(rows):
+                    rows = [
+                        {
+                            "fiscal_year": yr["fiscal_year"],
+                            "consolidation_type": "CONSOLIDATED",
+                            "revenue_cr": yr["revenue_cr"] if yr["revenue_cr"] is not None else "",
+                            "ebit_cr": yr["ebit_cr"] if yr["ebit_cr"] is not None else "",
+                            "pat_cr": yr["pat_cr"] if yr["pat_cr"] is not None else "",
+                            "ocf_cr": yr["ocf_cr"] if yr["ocf_cr"] is not None else "",
+                            "capex_cr": yr["capex_cr"] if yr["capex_cr"] is not None else "",
+                            "total_debt_cr": yr["total_debt_cr"] if yr["total_debt_cr"] is not None else 0.0,
+                            "cash_cr": yr["cash_cr"] if yr["cash_cr"] is not None else 0.0,
+                            "equity_cr": yr["equity_cr"] if yr["equity_cr"] is not None else "",
+                            "shares_cr": yr["shares_cr"] if yr["shares_cr"] is not None else "",
+                            "roce_pct": yr["roce_pct"] if yr["roce_pct"] is not None else "",
+                            "roe_pct": yr["roe_pct"] if yr["roe_pct"] is not None else "",
+                            "gnpa_pct": "",
+                            "nnpa_pct": "",
+                            "car_pct": "",
+                            "promoter_pledge_pct": "",
+                        }
+                        for yr in yf_rows
+                        if yr.get("revenue_cr") is not None and yr.get("pat_cr") is not None and yr.get("equity_cr") is not None
+                    ]
+                    if rows:
+                        html_text = ""
+            except Exception:
+                pass
+
         if not rows:
             return None, 0, last_err or f"No consolidated annual rows parsed for {sym}"
 
         cash_map: Dict[str, Any] = {}
-        if company_id:
+        if html_text and company_id:
             try:
                 sched_url = SCREENER_SCHEDULES.format(company_id=company_id)
                 if not used_consolidated:
@@ -251,7 +303,8 @@ def fetch_screener_consolidated_csv(
             except Exception:
                 pass
 
-        _, rows = parse_screener_consolidated_html(html_text, cash_equivalents_by_col=cash_map, max_years=max_years)
+        if html_text:
+            _, rows = parse_screener_consolidated_html(html_text, cash_equivalents_by_col=cash_map, max_years=max_years)
         out_dir.mkdir(parents=True, exist_ok=True)
         safe_sym = re.sub(r"[^A-Z0-9_-]", "", sym)
         out_path = out_dir / f"{safe_sym}.csv"

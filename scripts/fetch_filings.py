@@ -17,6 +17,7 @@ from value_system.ingest.filings import (
     download_document,
     fetch_nse_announcements,
     fetch_nse_annual_reports,
+    fetch_screener_documents,
 )
 from value_system.ingest.universe import load_universe_csv
 
@@ -45,6 +46,17 @@ def main() -> None:
             ar_rows, ar_err = fetch_nse_annual_reports(sym, session=sess)
             all_rows = ann_rows + ar_rows
 
+            # Multi-source fallback: if NSE lacks >=1 AR or >=4 concall transcripts, supplement from Screener #documents
+            nse_ar = [r for r in all_rows if r["category"] == "ANNUAL_REPORT" and r.get("attachment_url")]
+            nse_cc = [r for r in all_rows if r["category"] == "CONCALL_TRANSCRIPT" and r.get("attachment_url")]
+            if len(nse_ar) < 1 or len(nse_cc) < 4:
+                sc_rows, _ = fetch_screener_documents(sym, session=sess)
+                existing_urls = {r.get("attachment_url") for r in all_rows if r.get("attachment_url")}
+                for sr in sc_rows:
+                    if sr.get("attachment_url") not in existing_urls:
+                        all_rows.append(sr)
+                        existing_urls.add(sr.get("attachment_url"))
+
             if args.download_pdfs:
                 ar_sorted = sorted(
                     [r for r in all_rows if r["category"] == "ANNUAL_REPORT" and r.get("attachment_url")],
@@ -65,6 +77,7 @@ def main() -> None:
                         category=row["category"],
                         filing_date=row["filing_date"],
                         session=sess,
+                        allow_corporate_pdf=True,
                     )
                     if entry:
                         row["local_path"] = entry["local_path"]

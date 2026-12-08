@@ -24,13 +24,17 @@ def main() -> None:
     out_dir = Path(args.out_dir)
     sess = requests.Session()
     results = {}
-    for sym in [s.strip().upper() for s in args.symbols if s.strip()]:
+    syms = [s.strip().upper() for s in args.symbols if s.strip()]
+    for idx, sym in enumerate(syms):
         path, count, err = fetch_screener_consolidated_csv(sym, out_dir=out_dir, session=sess, max_years=args.max_years)
         results[sym] = {
             "csv_path": str(path) if path else None,
             "years_written": count,
             "error": err,
         }
+        if idx + 1 < len(syms):
+            import time
+            time.sleep(0.45)
     print(json.dumps(results, indent=2))
 
 

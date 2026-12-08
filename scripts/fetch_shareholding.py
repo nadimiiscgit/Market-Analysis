@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from value_system.db import MarketDB
-from value_system.ingest.shareholding import fetch_nse_shareholding, load_shareholding_csv
+from value_system.ingest.shareholding import fetch_shareholding_multi_source, load_shareholding_csv
 from value_system.ingest.universe import load_universe_csv
 
 
@@ -40,14 +40,14 @@ def main() -> None:
         sess = requests.Session()
         ok, failed = [], {}
         for sym in symbols:
-            rec, err = fetch_nse_shareholding(sym, session=sess)
+            rec, err = fetch_shareholding_multi_source(sym, session=sess)
             if rec:
                 db.upsert_shareholding([rec])
-                ok.append({"symbol": sym, "as_of_date": rec["as_of_date"], "pledge_pct": rec["promoter_pledge_pct"]})
+                ok.append({"symbol": sym, "as_of_date": rec["as_of_date"], "pledge_pct": rec["promoter_pledge_pct"], "source": rec["source"]})
             else:
                 failed[sym] = err
 
-        print(json.dumps({"mode": "nse_live", "ok": ok, "failed": failed}, indent=2))
+        print(json.dumps({"mode": "multi_source_live", "ok": ok, "failed": failed}, indent=2))
 
 
 if __name__ == "__main__":

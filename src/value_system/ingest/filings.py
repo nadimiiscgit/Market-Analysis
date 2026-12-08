@@ -25,6 +25,7 @@ NSE_ANNUAL_REPORTS_URL = f"{NSE_HOME_URL}/api/annual-reports"
 EXCHANGE_ROOT_DOMAINS = (
     "nseindia.com",
     "nseindia.in",
+    "bseindia.com",
 )
 
 GOVERNANCE_ALERT_TERMS = (
@@ -236,6 +237,106 @@ def _update_manifest(symbol_dir: Path, entry: Dict[str, Any]) -> Path:
     return manifest_path
 
 
+def parse_screener_documents_html(
+    html: str,
+    symbol: str,
+    fetched_at: Optional[str] = None,
+    source: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Extract Annual Report and Concall Transcript PDF links from Screener.in #documents."""
+    from bs4 import BeautifulSoup
+    from urllib.parse import quote
+
+    sym = symbol.strip().upper()
+    now_iso = fetched_at or utc_now_iso()
+    src = source or f"https://www.screener.in/company/{quote(sym, safe='')}/#documents"
+    soup = BeautifulSoup(html, "html.parser")
+    sec = soup.find("section", id="documents")
+    if not sec:
+        return []
+
+    out: List[Dict[str, Any]] = []
+    seen_urls = set()
+    for div in sec.find_all("div", class_=True):
+        cls = " ".join(div.get("class", [])).lower()
+        h_el = div.find(["h3", "h2", "h4"])
+        heading = h_el.get_text(" ", strip=True).lower() if h_el else ""
+        if "annual" in cls or "annual report" in heading:
+            default_cat = "ANNUAL_REPORT"
+        elif "concall" in cls or "concall" in heading:
+            default_cat = "CONCALL_TRANSCRIPT"
+        else:
+            continue
+
+        for li in div.find_all("li"):
+            li_text = li.get_text(" ", strip=True)
+            for a in li.find_all("a", href=True):
+                href = str(a["href"]).strip()
+                if not href.startswith("https://") or href in seen_urls:
+                    continue
+                a_text = a.get_text(" ", strip=True)
+                lower_a = a_text.lower()
+                if default_cat == "CONCALL_TRANSCRIPT" and "transcript" not in lower_a:
+                    continue
+                seen_urls.add(href)
+                filing_date = _parse_date(li_text) or _parse_date(a_text) or now_iso[:10]
+                headline = f"{a_text} ({li_text})"[:300] if li_text and a_text not in li_text else (li_text or a_text)[:300]
+                out.append({
+                    "symbol": sym,
+                    "filing_date": filing_date,
+                    "category": default_cat,
+                    "headline": headline,
+                    "attachment_url": href,
+                    "local_path": None,
+                    "sha256": None,
+                    "red_flag": 0,
+                    "source": src,
+                    "fetched_at": now_iso,
+                })
+    return out
+
+
+def fetch_screener_documents(
+    symbol: str,
+    session: Optional[requests.Session] = None,
+    timeout: int = 15,
+) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+    """Fallback fetcher for Annual Reports & Concall Transcripts from Screener.in #documents."""
+    import time
+    from urllib.parse import quote
+
+    sym = symbol.strip().upper()
+    qsym = quote(sym, safe="")
+    sess = session or requests.Session()
+    last_err = ""
+    for url in (
+        f"https://www.screener.in/company/{qsym}/consolidated/",
+        f"https://www.screener.in/company/{qsym}/",
+    ):
+        try:
+            resp = None
+            for attempt in range(3):
+                r = sess.get(url, headers={"User-Agent": DEFAULT_HEADERS["User-Agent"]}, timeout=timeout)
+                if r.status_code == 429:
+                    time.sleep(2.0 * (2 ** attempt))
+                    continue
+                resp = r
+                break
+            if resp is None:
+                last_err = f"Screener HTTP 429 for {url}"
+                continue
+            if resp.status_code != 200:
+                last_err = f"Screener HTTP {resp.status_code} for {url}"
+                continue
+            rows = parse_screener_documents_html(resp.text, sym, source=f"{url}#documents")
+            if rows:
+                return rows, None
+            last_err = f"No #documents links parsed from {url}"
+        except Exception as exc:
+            last_err = f"{type(exc).__name__}: {str(exc)[:140]}"
+    return [], last_err or f"Screener documents unavailable for {sym}"
+
+
 def download_document(
     url: str,
     docs_root: Path,
@@ -244,9 +345,12 @@ def download_document(
     filing_date: str,
     session: Optional[requests.Session] = None,
     timeout: int = 30,
+    allow_corporate_pdf: bool = False,
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
-    """Archive an official NSE PDF under `docs_root/<SYMBOL>/` and record its SHA-256."""
-    if not is_allowed_exchange_url(url):
+    """Archive an official NSE/BSE (or verified corporate) PDF under `docs_root/<SYMBOL>/` and record its SHA-256."""
+    if not url or not url.strip().startswith("https://"):
+        return None, f"Disallowed non-HTTPS document URL: {url}"
+    if not allow_corporate_pdf and not is_allowed_exchange_url(url):
         return None, f"Disallowed document host: {url}"
 
     sym = re.sub(r"[^A-Z0-9_-]", "", symbol.strip().upper())
