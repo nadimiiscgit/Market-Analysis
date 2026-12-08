@@ -1,12 +1,12 @@
 # Verified Macro Inputs (must be <= 35 calendar days old for Gate 0 freshness)
 # Auto-refreshed from RBI Current Rates via scripts/update_macro.py.
-as_of_date: "2026-12-07"
-fetched_at: "2026-12-07T15:50:22+00:00"
+as_of_date: "2026-12-08"
+fetched_at: "2026-12-08T15:53:56+00:00"
 
 rbi_repo_rate_pct: 6.0
 rbi_repo_source: "https://m.rbi.org.in/Scripts/BS_NSDPDisplay.aspx?param=4"
 
-india_10y_gsec_yield_pct: 7.3019
+india_10y_gsec_yield_pct: 7.2792
 india_10y_gsec_source: "https://m.rbi.org.in/Scripts/BS_NSDPDisplay.aspx?param=4"
 india_10y_gsec_verified: true
 
@@ -15,4 +15,4 @@ liquid_fund_source: "Approximate overnight/liquid fund yield; update from AMFI N
 
 cpi_yoy_pct: 6.1
 gdp_fy27_projection_pct: 7.5
-macro_notes: "Auto-refreshed from RBI Current Rates (2026-12-07): Repo 6.0%, 6.94% GS 2036 yield 7.3019%."
+macro_notes: "Auto-refreshed from RBI Current Rates (2026-12-08): Repo 6.0%, 6.94% GS 2036 yield 7.2792%."
